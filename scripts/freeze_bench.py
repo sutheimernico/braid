@@ -23,7 +23,7 @@ OUT = Path(__file__).resolve().parents[1] / "src/zopf/bench.json"
 def draw(i):
     progs, plen = pack([bench.programs()[i]])
     rng = np.random.default_rng([SEED, i])
-    for d in range(DRAWS):
+    for d in range(1, DRAWS + 1):  # noqa: B007 (reported below)
         x, xn, y, yn, ok = examples(rng, progs, plen, SHOWN + HIDDEN)
         assert ok[0]
         x, xn, y, yn = x[0], xn[0], y[0], yn[0]
@@ -39,7 +39,7 @@ def draw(i):
             break
     else:
         verdict = "AMBIGUOUS"
-    print(f"{bench.TASKS[i][0]:48} draws {d + 1:2}  tried {tried:8}  {verdict}", flush=True)
+    print(f"{bench.TASKS[i][0]:48} draws {d:2}  tried {tried:8}  {verdict}", flush=True)
     return dict(name=bench.TASKS[i][0], x=x.tolist(), xn=xn.tolist(), y=y.tolist(), yn=yn.tolist())
 
 

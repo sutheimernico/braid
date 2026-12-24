@@ -11,15 +11,19 @@ ap.add_argument("--budget", type=float, required=True, help="compute units (see 
 ap.add_argument("--threads", type=int, default=4)
 ap.add_argument("--evals", type=int, default=16)
 ap.add_argument("--out", type=Path)
+ap.add_argument("--small", action="store_true", help="tiny model, for development data only")
 a = ap.parse_args()
 os.environ["OMP_NUM_THREADS"] = str(a.threads)
 
 import torch  # noqa: E402 (thread count must be set first)
 
 from zopf.evaluate import Bench  # noqa: E402
-from zopf.loop import ARMS, train  # noqa: E402
+from zopf.loop import ARMS, Hyper, train  # noqa: E402
+from zopf.model import Config  # noqa: E402
 
 torch.set_num_threads(a.threads)
 out = a.out or Path("runs") / f"{a.arm}-s{a.seed}"
-b = Bench()
-train(a.arm, ARMS[a.arm], a.seed, int(a.budget), out, a.evals, evaluate=b.score)
+cfg, h = Config(), Hyper()
+if a.small:
+    cfg, h = Config(96, 3, 4, 256), Hyper(batch=128, invent_batch=128, tasks=32)
+train(a.arm, ARMS[a.arm], a.seed, int(a.budget), out, a.evals, cfg, h, Bench().score)

@@ -68,6 +68,7 @@ class Memory:
         self.plen = np.zeros(cap, np.int8)
         self.rate = np.full(cap, np.nan, np.float32)  # last measured solve rate
         self.born = np.zeros(cap, np.int32)
+        self.by_len = np.zeros(MAX_PROG + 1, np.float32)
         self.index: dict[bytes, int] = {}
         self.n = 0
         self.shortened = 0
@@ -89,19 +90,29 @@ class Memory:
         self.progs[i], self.plen[i], self.born[i] = prog, plen, now
         return True
 
+    def measure(self, rows, rate) -> None:
+        """Store solve rates and update the running success rate per program length."""
+        self.rate[rows] = rate
+        for n in np.unique(self.plen[rows]):
+            seen = rate[self.plen[rows] == n].mean()
+            self.by_len[n] += 0.1 * (seen - self.by_len[n])
+
+    def weight(self, rows) -> np.ndarray:
+        """How instructive a behaviour is now. Never attempted: judged by its program length."""
+        r = self.rate[rows]
+        return frontier(np.where(np.isnan(r), self.by_len[self.plen[rows]], r))
+
     def pick(self, rng, k: int) -> np.ndarray:
-        """Half uniform over everything known, half from the newest tenth."""
-        new = rng.integers(max(0, self.n - max(self.n // 10, 512)), self.n, k // 2)
-        return np.concatenate([new, rng.integers(0, self.n, k - len(new))])
+        """Half uniform over everything known, half drawn in proportion to `weight`."""
+        pool = rng.integers(0, self.n, 8 * k)
+        w = self.weight(pool)
+        focus = rng.choice(pool, k // 2, p=w / w.sum())
+        return np.concatenate([focus, rng.integers(0, self.n, k - k // 2)])
 
 
 def frontier(rate):
-    """Weight for training the inventor: highest where the solver succeeds about half the time.
-
-    Behaviours never attempted get a middle weight, hopeless and mastered ones a small one.
-    """
-    r = np.where(np.isnan(rate), 0.15, rate)
-    return 0.1 + 0.9 * 4 * r * (1 - r)
+    """1 where the solver succeeds half the time, 0.02 where it always or never does."""
+    return 0.02 + 0.98 * 4 * rate * (1 - rate)
 
 
 def optimizers(model: Zopf, h: Hyper):
@@ -173,7 +184,7 @@ class Loop:
         self.programs_run += len(tries)
         hit = (on == yn[rep]).all(1) & (out == y[rep]).all((1, 2))
         rate = hit.reshape(-1, h.attempts).mean(1)
-        self.mem.rate[rows] = rate
+        self.mem.measure(rows, rate)
         return tries, tlen, float(rate.mean()), float((rate > 0).mean())
 
     def learn(self) -> tuple[float, float]:
@@ -204,7 +215,7 @@ class Loop:
             solver_loss += total / h.steps
             if self.arm.proposer == "model":
                 rows = mem.pick(self.rng, h.invent_batch)
-                w = frontier(mem.rate[rows])
+                w = mem.weight(rows)
                 ids, tgt = train_batch([[INVENT]] * len(rows), mem.progs[rows], mem.plen[rows])
                 loss = self.model.loss(
                     torch.from_numpy(ids),
@@ -229,8 +240,8 @@ class Loop:
                "invent_len": float(plen.mean())}  # fmt: skip
         if self.mem.n:
             half = self.h.tasks // 2
-            fresh = rows[-half:]
-            old = self.rng.integers(0, self.mem.n, self.h.tasks - len(fresh))
+            fresh = self.rng.permutation(rows)[:half]
+            old = self.mem.pick(self.rng, self.h.tasks - len(fresh))
             res = self.solve(np.unique(np.concatenate([fresh, old])))
             if res:
                 tries, tlen, log["rate"], log["any"] = res
@@ -243,6 +254,7 @@ class Loop:
         log.update(
             known=self.mem.n,
             shortened=self.mem.shortened,
+            by_len=[round(float(v), 3) for v in self.mem.by_len[1:]],
             compute=self.compute,
             programs_run=self.programs_run,
             known_len=float(self.mem.plen[: self.mem.n].mean()) if self.mem.n else 0.0,

@@ -49,8 +49,18 @@ def test_memory_keeps_the_shortest_program():
 
 
 def test_frontier_peaks_at_half():
-    w = frontier(np.array([0.0, 0.5, 1.0, np.nan], np.float32))
-    assert w.argmax() == 1 and w[0] == w[2] < w[3] < w[1]
+    w = frontier(np.array([0.0, 0.5, 1.0], np.float32))
+    assert w[1] == 1 and w[0] == w[2] < 0.05
+
+
+def test_unattempted_tasks_are_judged_by_length():
+    m = Memory(10, dedupe=False)
+    for n in (2, 2, 9, 9):
+        m.add(b"", np.zeros(10, np.int8), n, 0)
+    for _ in range(60):
+        m.measure(np.array([0, 2]), np.array([0.5, 0.0], np.float32))
+    w = m.weight(np.arange(4))
+    assert w[1] > 0.9 and w[3] < 0.1  # rows 1 and 3 were never attempted
 
 
 def test_no_arm_ever_learns_a_benchmark_behaviour():
