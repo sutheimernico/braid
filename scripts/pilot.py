@@ -44,7 +44,7 @@ def run(name: str, minutes: float) -> None:
                 row = dict(name=name, sec=round(time.time() - t0), it=loop.it, cap=loop.cap,
                            cu=round(loop.compute / 1e6, 1), known=loop.mem.n, by_length=by,
                            solved=round(s["solved"], 3), pass1=round(s["pass1"], 3),
-                           invalid=round(log["invalid"], 2), loss=round(log["loss"], 2),
+                           invalid=round(log["invalid"], 2), loss=round(log.get("loss", 0), 2),
                            by_len=log["by_len"][1:6])  # fmt: skip
                 f.write(json.dumps(row) + "\n")
                 f.flush()
