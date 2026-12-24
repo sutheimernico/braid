@@ -291,7 +291,7 @@ tbody th { font-weight: 400; white-space: nowrap; }
 .choose { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .choose select { min-width: 0; height: 44px; padding: 0 10px; border: 1.5px solid var(--soft); border-radius: 7px; background: var(--paper); font-weight: 400; }
 .trace { margin-top: 24px; }
-.trace input { margin-left: 27px; width: calc(100% - 30px) !important; }
+.trace input[type=range]:not(.ageinput) { margin-left: 27px; width: calc(100% - 30px); }
 .dreams .gridline { stroke: #b5c7ce; }
 .dreams .dot { stroke: var(--sky); }
 .dreams svg { display: block; }
