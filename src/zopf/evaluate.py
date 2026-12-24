@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .gate import Gate, examples, pack
+from .lang import show
 from .loop import SHOWN
 from .tokens import encode_task
 from .vm import run_batch
@@ -18,8 +20,8 @@ FROZEN = Path(__file__).with_name("bench.json")
 class Bench:
     """100 named tasks with frozen examples: 4 shown, 16 hidden (scripts/freeze_bench.py)."""
 
-    def __init__(self):
-        rows = json.loads(FROZEN.read_text())
+    def __init__(self, rows=None):
+        rows = json.loads(FROZEN.read_text()) if rows is None else rows
         self.names = [r["name"] for r in rows]
         self.x, self.y = (np.array([r[k] for r in rows], np.int16) for k in ("x", "y"))
         self.xn, self.yn = (np.array([r[k] for r in rows], np.int8) for k in ("xn", "yn"))
@@ -29,6 +31,15 @@ class Bench:
             )
             for i in range(len(rows))
         ]
+
+    @classmethod
+    def dev(cls) -> Bench:
+        """Random held-out behaviours for tuning; also banned from training."""
+        gate = Gate()
+        x, xn, y, yn, _ = examples(np.random.default_rng(99), *pack(gate.dev), SHOWN + 16)
+        names = [show(p) for p in gate.dev]
+        return cls([dict(name=n, x=a, xn=b, y=c, yn=d)
+                    for n, a, b, c, d in zip(names, x, xn, y, yn, strict=True)])  # fmt: skip
 
     def judge(self, task_rows, progs, plen):
         """(fits the shown examples, also correct on the hidden ones) per attempt."""

@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import bench
-from .lang import MAX_IN_LEN, MAX_OUT_LEN, MAX_PROG
+from .lang import MAX_IN_LEN, MAX_OUT_LEN, MAX_PROG, N_WORDS
 from .vm import OUT_FAIL, OUT_INT, run_batch
 
 N_PROBES = 48
@@ -35,7 +35,7 @@ class Gate:
 
     Two programs with equal outputs on all probes count as the same behaviour. `check` returns
     the fingerprint, or None for programs that fail somewhere, do nothing, ignore their input,
-    or act like a benchmark task.
+    or act like a benchmark or tuning task.
     """
 
     def __init__(self):
@@ -43,6 +43,23 @@ class Gate:
         self.inputs, self.in_len = random_inputs(np.random.default_rng(20261225), N_PROBES)
         self.banned = set(self.fingerprints(*pack(bench.programs())))
         assert None not in self.banned, "a benchmark task fails on a probe"
+        self.dev = self._dev_programs()
+        self.banned |= set(self.fingerprints(*pack(self.dev)))
+
+    def _dev_programs(self, per_length: int = 50) -> list[list[int]]:
+        """Random behaviours used to tune the method, so the benchmark is never tuned on."""
+        rng, out, seen = np.random.default_rng(4242), [], set()
+        for length in (2, 3, 4):
+            left = per_length
+            while left:
+                progs = rng.integers(0, N_WORDS, (2000, length)).tolist()
+                fps, _ = self.check(*pack(progs))
+                for p, fp in zip(progs, fps, strict=True):
+                    if left and fp is not None and fp not in seen:
+                        seen.add(fp)
+                        out.append(p)
+                        left -= 1
+        return out
 
     def _run(self, progs, plen):
         out, n = run_batch(progs, plen, self.inputs, self.in_len)

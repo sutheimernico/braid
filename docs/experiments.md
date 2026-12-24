@@ -34,3 +34,10 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
 - 2026-12-25 00:12, before any full-size run: benchmark examples are drawn so that the task is
   well-posed (`scripts/freeze_bench.py`) and frozen in `src/zopf/bench.json`. Two yes/no tasks stay
   ambiguous under four examples ("is the sum even", "are all numbers distinct") and are kept.
+- 2026-12-25 00:29, before any full-size run: small probes with a tiny model (three of 3 minutes, two of
+  13 minutes) showed that
+  self-play floods itself with long programs while it cannot yet solve short ones. Added to the gate,
+  for every gated arm alike: a length limit that starts at 2 words and rises by one when the measured
+  solve rate at the limit reaches a threshold. `nogate` has no limit.
+- Same time: hyperparameters are tuned only on 150 random held-out behaviours (`Bench.dev()`), which
+  are banned from training as well. The benchmark plays no part in tuning.

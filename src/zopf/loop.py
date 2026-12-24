@@ -31,7 +31,7 @@ class Arm:
     """What differs between experimental conditions."""
 
     proposer: str = "model"  # "model" or "random" (uniform words, uniform length)
-    gate: bool = True  # drop trivial and already-known behaviours
+    gate: bool = True  # drop trivial, already-known and not-yet-learnable behaviours
     hindsight: bool = True  # learn from failed attempts
     flood: int = 1  # multiplies the number of random proposals
 
@@ -56,6 +56,7 @@ class Hyper:
     lr: float = 2e-3
     muon_lr: float = 1e-2
     warmup: int = 50
+    ready: float = 0.3  # solve rate at the current length limit that unlocks the next length
     max_known: int = 300_000
 
 
@@ -135,6 +136,8 @@ class Loop:
         self.gate = Gate()
         self.mem = Memory(self.h.max_known, dedupe=arm.gate)
         self.it = 0
+        self.cap = 2 if arm.gate else MAX_PROG  # longest program admitted as a task
+        self.decay = 1.0  # learning-rate factor, set by `train`
         self.compute = 0  # tokens through the model: 1 per token read or written, 3 per trained one
         self.programs_run = 0
 
@@ -162,7 +165,7 @@ class Loop:
             fps = [f if f not in self.gate.banned else None for f in raw]
         first, fresh = self.mem.n, 0
         for i, fp in enumerate(fps):
-            if fp is not None:
+            if fp is not None and plen[i] <= self.cap:
                 fresh += self.mem.add(fp, progs[i], int(plen[i]), self.it)
         return np.arange(first, self.mem.n), {**stats, "new": fresh}
 
@@ -189,7 +192,7 @@ class Loop:
 
     def learn(self) -> tuple[float, float]:
         h, mem = self.h, self.mem
-        lr = min(1.0, (self.it + 1) / h.warmup)
+        lr = min(1.0, (self.it + 1) / h.warmup) * self.decay
         for opt, base in zip(self.opts, (h.muon_lr, h.lr), strict=True):
             for g in opt.param_groups:
                 g["lr"] = base * lr
@@ -250,9 +253,12 @@ class Loop:
                     log["new_hindsight"] = hs["new"]
                     log["blocked"] += hs["benchmark"]
             log["loss"], log["loss_invent"] = self.learn()
+            if self.cap < MAX_PROG and self.mem.by_len[self.cap] >= self.h.ready:
+                self.cap += 1
         self.it += 1
         log.update(
             known=self.mem.n,
+            cap=self.cap,
             shortened=self.mem.shortened,
             by_len=[round(float(v), 3) for v in self.mem.by_len[1:]],
             compute=self.compute,
@@ -300,6 +306,8 @@ def train(name: str, arm: Arm, seed: int, budget: int, out: Path, evals: int = 1
                     f.flush()
                 if not marks:
                     break
+            # Constant, then linear to a tenth over the last 40 % of the budget.
+            loop.decay = min(1.0, 1 - 0.9 * (loop.compute / budget - 0.6) / 0.4)
             f.write(json.dumps(loop.step()) + "\n")
     mem = loop.mem
     np.savez_compressed(out / "memory.npz", progs=mem.progs[: mem.n], plen=mem.plen[: mem.n],

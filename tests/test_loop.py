@@ -19,7 +19,8 @@ def check(*texts):
 def test_benchmark_has_100_distinct_tasks():
     assert len(bench.TASKS) == 100
     assert len({n for n, _ in bench.TASKS}) == 100
-    assert len(Gate().banned) == 100
+    g = Gate()
+    assert len(g.dev) == 150 and len(g.banned) == 250
 
 
 def test_gate_blocks_every_benchmark_behaviour_even_when_rewritten():
@@ -33,6 +34,16 @@ def test_gate_blocks_trivial_and_failing_programs():
     fps, stats = check("rev rev", "drop 5", "5 at", "sort 2 *")
     assert fps[:3] == [None] * 3 and fps[3] is not None
     assert (stats["trivial"], stats["invalid"]) == (2, 1)
+
+
+def test_length_limit_rises_only_when_the_solver_is_ready():
+    loop = Loop(ARMS["flood"], 0, CFG, H)
+    loop.step()
+    assert loop.cap == 2 and loop.mem.plen[: loop.mem.n].max() <= 2
+    loop.mem.by_len[2] = 0.9
+    loop.step()
+    assert loop.cap == 3
+    assert Loop(ARMS["nogate"], 0, CFG, H).cap == 10
 
 
 def test_same_behaviour_same_fingerprint():

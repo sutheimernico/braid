@@ -14,10 +14,10 @@ from .tokens import END, N_OUT, VOCAB, WORD0
 
 @dataclass(frozen=True)
 class Config:
-    dim: int = 160
+    dim: int = 128
     layers: int = 4
-    heads: int = 5
-    ff: int = 432
+    heads: int = 4
+    ff: int = 344
 
 
 def rope(positions, head_dim: int):
