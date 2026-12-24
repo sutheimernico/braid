@@ -1,0 +1,36 @@
+# Experiments (pre-registered)
+
+Written on 2026-12-25 before any full-size run. Deviations are appended at the end, never edited
+in. No run is repeated to move a number.
+
+**Model:** 1.29 M parameters unless noted. **Compute unit:** one token through the model; a trained
+token counts three times. All arms get the same compute budget.
+
+**Main metric:** solved@32 on the 100-task benchmark: the first of 32 samples that fits the 4 shown
+examples must also be right on 16 hidden ones. **Second:** pass@1 (greedy).
+
+| Arm | Curriculum |
+|---|---|
+| `selfplay` | the model invents tasks and learns from its own attempts |
+| `random` | uniformly random programs, same number per iteration, same gate, no hindsight |
+| `flood` | uniformly random programs, 80 times as many per iteration (interpreter time is free) |
+| `nogate` | self-play, but trivial and duplicate behaviours are allowed into training |
+
+**Seeds:** 3 per arm if time allows; the actual count is reported.
+
+**H1** Self-play rises from near 0 to well above blind sampling on solved@32.
+**H2** `selfplay` beats `random` at equal compute.
+**H3** `selfplay` beats `flood`. This is the hard one: `flood` is the ordinary synthetic-data recipe.
+**H4** Without the gate, self-play ends lower.
+**H5** Learning at test time: on benchmark tasks the final model fails, continuing to train on its own
+failed attempts (relabelled, using only the 4 shown examples) solves more tasks than drawing the
+same number of samples from the frozen model.
+
+**Reference points:** blind random programs and shortest-first brute force on the same tasks.
+
+A difference counts as shown only if the seeds do not overlap; otherwise it is reported as open.
+
+## Deviations
+- 2026-12-25 00:12, before any full-size run: benchmark examples are drawn so that the task is
+  well-posed (`scripts/freeze_bench.py`) and frozen in `src/zopf/bench.json`. Two yes/no tasks stay
+  ambiguous under four examples ("is the sum even", "are all numbers distinct") and are kept.

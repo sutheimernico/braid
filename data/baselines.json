@@ -1,0 +1,1008 @@
+{
+ "budget": 30000000,
+ "brute": [
+  {
+   "task": "sum of the list",
+   "prog": [
+    28
+   ],
+   "tried": 4,
+   "right": true
+  },
+  {
+   "task": "largest number",
+   "prog": [
+    30
+   ],
+   "tried": 6,
+   "right": true
+  },
+  {
+   "task": "smallest number",
+   "prog": [
+    31
+   ],
+   "tried": 7,
+   "right": true
+  },
+  {
+   "task": "how many numbers",
+   "prog": [
+    32
+   ],
+   "tried": 8,
+   "right": true
+  },
+  {
+   "task": "first number",
+   "prog": [
+    33
+   ],
+   "tried": 9,
+   "right": true
+  },
+  {
+   "task": "last number",
+   "prog": [
+    34
+   ],
+   "tried": 9,
+   "right": true
+  },
+  {
+   "task": "reverse",
+   "prog": [
+    22
+   ],
+   "tried": 1,
+   "right": true
+  },
+  {
+   "task": "sort ascending",
+   "prog": [
+    23
+   ],
+   "tried": 2,
+   "right": true
+  },
+  {
+   "task": "remove duplicates",
+   "prog": [
+    24
+   ],
+   "tried": 3,
+   "right": true
+  },
+  {
+   "task": "running total",
+   "prog": [
+    35
+   ],
+   "tried": 11,
+   "right": true
+  },
+  {
+   "task": "running maximum",
+   "prog": [
+    36
+   ],
+   "tried": 12,
+   "right": true
+  },
+  {
+   "task": "steps between neighbours",
+   "prog": [
+    37
+   ],
+   "tried": 13,
+   "right": true
+  },
+  {
+   "task": "double every number",
+   "prog": [
+    2,
+    13
+   ],
+   "tried": 43,
+   "right": true
+  },
+  {
+   "task": "add one to every number",
+   "prog": [
+    1,
+    11
+   ],
+   "tried": 27,
+   "right": true
+  },
+  {
+   "task": "subtract three from every number",
+   "prog": [
+    3,
+    12
+   ],
+   "tried": 55,
+   "right": true
+  },
+  {
+   "task": "negate every number",
+   "prog": [
+    0,
+    8,
+    12
+   ],
+   "tried": 216,
+   "right": true
+  },
+  {
+   "task": "square every number",
+   "prog": [
+    7,
+    13
+   ],
+   "tried": 110,
+   "right": true
+  },
+  {
+   "task": "drop the first number",
+   "prog": [
+    1,
+    26
+   ],
+   "tried": 38,
+   "right": true
+  },
+  {
+   "task": "first two numbers",
+   "prog": [
+    2,
+    25
+   ],
+   "tried": 51,
+   "right": true
+  },
+  {
+   "task": "second number",
+   "prog": [
+    1,
+    40
+   ],
+   "tried": 39,
+   "right": true
+  },
+  {
+   "task": "sort descending",
+   "prog": [
+    23,
+    22
+   ],
+   "tried": 139,
+   "right": true
+  },
+  {
+   "task": "range: max minus min",
+   "prog": [
+    23,
+    37,
+    28
+   ],
+   "tried": 2050,
+   "right": true
+  },
+  {
+   "task": "second largest",
+   "prog": [
+    23,
+    22,
+    1,
+    40
+   ],
+   "tried": 44231,
+   "right": true
+  },
+  {
+   "task": "second smallest",
+   "prog": [
+    23,
+    1,
+    40
+   ],
+   "tried": 1954,
+   "right": true
+  },
+  {
+   "task": "number of distinct values",
+   "prog": [
+    24,
+    32
+   ],
+   "tried": 157,
+   "right": true
+  },
+  {
+   "task": "drop the last number",
+   "prog": [
+    7,
+    37,
+    32,
+    25
+   ],
+   "tried": 39598,
+   "right": true
+  },
+  {
+   "task": "last two numbers",
+   "prog": [
+    22,
+    2,
+    25,
+    22
+   ],
+   "tried": 42744,
+   "right": true
+  },
+  {
+   "task": "three largest, descending",
+   "prog": [
+    23,
+    22,
+    3,
+    25
+   ],
+   "tried": 45798,
+   "right": true
+  },
+  {
+   "task": "two smallest",
+   "prog": [
+    23,
+    2,
+    25
+   ],
+   "tried": 1993,
+   "right": true
+  },
+  {
+   "task": "absolute values",
+   "prog": [
+    0,
+    9,
+    12,
+    17
+   ],
+   "tried": 4976,
+   "right": true
+  },
+  {
+   "task": "replace negatives by zero",
+   "prog": [
+    0,
+    17
+   ],
+   "tried": 18,
+   "right": true
+  },
+  {
+   "task": "which numbers are positive (0/1)",
+   "prog": [
+    0,
+    19
+   ],
+   "tried": 21,
+   "right": true
+  },
+  {
+   "task": "which numbers are even (0/1)",
+   "prog": [
+    1,
+    11,
+    2,
+    15
+   ],
+   "tried": 9200,
+   "right": true
+  },
+  {
+   "task": "count positives",
+   "prog": [
+    0,
+    19,
+    28
+   ],
+   "tried": 313,
+   "right": true
+  },
+  {
+   "task": "count evens",
+   "prog": [
+    1,
+    11,
+    2,
+    15,
+    28
+   ],
+   "tried": 159540,
+   "right": true
+  },
+  {
+   "task": "count odds",
+   "prog": [
+    2,
+    15,
+    28
+   ],
+   "tried": 604,
+   "right": true
+  },
+  {
+   "task": "count zeros",
+   "prog": [
+    0,
+    20,
+    28
+   ],
+   "tried": 326,
+   "right": true
+  },
+  {
+   "task": "keep positives",
+   "prog": [
+    0,
+    9,
+    17,
+    21
+   ],
+   "tried": 4934,
+   "right": true
+  },
+  {
+   "task": "keep negatives",
+   "prog": [
+    0,
+    9,
+    16,
+    21
+   ],
+   "tried": 5023,
+   "right": true
+  },
+  {
+   "task": "keep evens",
+   "prog": [
+    0,
+    9,
+    2,
+    15,
+    20,
+    21
+   ],
+   "tried": 1867216,
+   "right": true
+  },
+  {
+   "task": "keep odds",
+   "prog": [
+    7,
+    2,
+    15,
+    21
+   ],
+   "tried": 33816,
+   "right": true
+  },
+  {
+   "task": "drop zeros",
+   "prog": [
+    7,
+    21
+   ],
+   "tried": 115,
+   "right": true
+  },
+  {
+   "task": "keep numbers above five",
+   "prog": [
+    5,
+    9,
+    18,
+    21
+   ],
+   "tried": 26452,
+   "right": true
+  },
+  {
+   "task": "first plus last",
+   "prog": [
+    7,
+    22,
+    11,
+    33
+   ],
+   "tried": 37116,
+   "right": true
+  },
+  {
+   "task": "last minus first",
+   "prog": [
+    37,
+    28
+   ],
+   "tried": 201,
+   "right": true
+  },
+  {
+   "task": "largest jump between neighbours",
+   "prog": [
+    37,
+    30
+   ],
+   "tried": 202,
+   "right": true
+  },
+  {
+   "task": "subtract the minimum",
+   "prog": [
+    7,
+    31,
+    12
+   ],
+   "tried": 1658,
+   "right": true
+  },
+  {
+   "task": "subtract the first number",
+   "prog": [
+    7,
+    33,
+    12
+   ],
+   "tried": 1618,
+   "right": true
+  },
+  {
+   "task": "distance to the maximum",
+   "prog": [
+    7,
+    30,
+    8,
+    12
+   ],
+   "tried": 37412,
+   "right": true
+  },
+  {
+   "task": "floor of the average",
+   "prog": [
+    7,
+    28,
+    8,
+    32,
+    14
+   ],
+   "tried": 668042,
+   "right": true
+  },
+  {
+   "task": "is the sum even (1/0)",
+   "prog": [
+    0,
+    19,
+    29
+   ],
+   "tried": 316,
+   "right": false
+  },
+  {
+   "task": "list its indices",
+   "prog": [
+    32,
+    38
+   ],
+   "tried": 168,
+   "right": true
+  },
+  {
+   "task": "count down from the length",
+   "prog": [
+    6,
+    18,
+    35,
+    22
+   ],
+   "tried": 32304,
+   "right": true
+  },
+  {
+   "task": "append the sum",
+   "prog": [
+    7,
+    28,
+    39,
+    27
+   ],
+   "tried": 37712,
+   "right": true
+  },
+  {
+   "task": "prepend a zero",
+   "prog": [
+    0,
+    39,
+    8,
+    27
+   ],
+   "tried": 7260,
+   "right": true
+  },
+  {
+   "task": "append the length",
+   "prog": [
+    7,
+    32,
+    39,
+    27
+   ],
+   "tried": 38242,
+   "right": true
+  },
+  {
+   "task": "sum of positives",
+   "prog": [
+    0,
+    17,
+    28
+   ],
+   "tried": 288,
+   "right": true
+  },
+  {
+   "task": "sum of negatives",
+   "prog": [
+    0,
+    16,
+    28
+   ],
+   "tried": 272,
+   "right": true
+  },
+  {
+   "task": "sum of evens",
+   "prog": null,
+   "tried": 30000000,
+   "right": false
+  },
+  {
+   "task": "sum of odds",
+   "prog": [
+    7,
+    2,
+    15,
+    13,
+    28
+   ],
+   "tried": 591665,
+   "right": true
+  },
+  {
+   "task": "sum of absolute values",
+   "prog": [
+    0,
+    9,
+    12,
+    17,
+    28
+   ],
+   "tried": 84339,
+   "right": true
+  },
+  {
+   "task": "largest absolute value",
+   "prog": [
+    0,
+    9,
+    12,
+    17,
+    30
+   ],
+   "tried": 85285,
+   "right": true
+  },
+  {
+   "task": "product of first and last",
+   "prog": [
+    7,
+    22,
+    13,
+    33
+   ],
+   "tried": 36638,
+   "right": true
+  },
+  {
+   "task": "sum without the largest",
+   "prog": [
+    7,
+    28,
+    8,
+    12,
+    31
+   ],
+   "tried": 693841,
+   "right": true
+  },
+  {
+   "task": "sum of the two largest",
+   "prog": [
+    23,
+    22,
+    2,
+    25,
+    28
+   ],
+   "tried": 809849,
+   "right": true
+  },
+  {
+   "task": "difference of the two largest",
+   "prog": [
+    23,
+    37,
+    34
+   ],
+   "tried": 2112,
+   "right": true
+  },
+  {
+   "task": "smallest gap after sorting",
+   "prog": [
+    23,
+    37,
+    31
+   ],
+   "tried": 2101,
+   "right": true
+  },
+  {
+   "task": "distinct values, descending",
+   "prog": [
+    23,
+    22,
+    24
+   ],
+   "tried": 2054,
+   "right": true
+  },
+  {
+   "task": "sum of distinct values",
+   "prog": [
+    24,
+    28
+   ],
+   "tried": 154,
+   "right": true
+  },
+  {
+   "task": "keep numbers above the average",
+   "prog": null,
+   "tried": 30000000,
+   "right": false
+  },
+  {
+   "task": "count numbers above the average",
+   "prog": [
+    7,
+    2,
+    14,
+    30,
+    19,
+    28
+   ],
+   "tried": 13315404,
+   "right": false
+  },
+  {
+   "task": "how often the maximum appears",
+   "prog": [
+    7,
+    30,
+    20,
+    28
+   ],
+   "tried": 37899,
+   "right": true
+  },
+  {
+   "task": "how often the first number appears",
+   "prog": [
+    7,
+    33,
+    20,
+    28
+   ],
+   "tried": 38493,
+   "right": true
+  },
+  {
+   "task": "how often the last number appears",
+   "prog": [
+    7,
+    34,
+    20,
+    28
+   ],
+   "tried": 38316,
+   "right": true
+  },
+  {
+   "task": "remove the maximum",
+   "prog": [
+    7,
+    7,
+    30,
+    12,
+    21
+   ],
+   "tried": 602688,
+   "right": true
+  },
+  {
+   "task": "remove the minimum",
+   "prog": [
+    7,
+    7,
+    31,
+    12,
+    21
+   ],
+   "tried": 609846,
+   "right": true
+  },
+  {
+   "task": "keep numbers equal to the first",
+   "prog": [
+    7,
+    7,
+    33,
+    20,
+    21
+   ],
+   "tried": 603909,
+   "right": true
+  },
+  {
+   "task": "drop numbers equal to the first",
+   "prog": [
+    7,
+    7,
+    33,
+    12,
+    21
+   ],
+   "tried": 618694,
+   "right": true
+  },
+  {
+   "task": "is it sorted ascending (1/0)",
+   "prog": [
+    0,
+    20,
+    29
+   ],
+   "tried": 330,
+   "right": true
+  },
+  {
+   "task": "is it a palindrome (1/0)",
+   "prog": [
+    2,
+    20,
+    29
+   ],
+   "tried": 674,
+   "right": true
+  },
+  {
+   "task": "is there a zero (1/0)",
+   "prog": [
+    0,
+    20,
+    28
+   ],
+   "tried": 318,
+   "right": true
+  },
+  {
+   "task": "are all numbers distinct (1/0)",
+   "prog": [
+    0,
+    19,
+    33
+   ],
+   "tried": 319,
+   "right": false
+  },
+  {
+   "task": "how many duplicates",
+   "prog": [
+    7,
+    24,
+    32,
+    26,
+    32
+   ],
+   "tried": 669011,
+   "right": true
+  },
+  {
+   "task": "add the mirrored list",
+   "prog": [
+    7,
+    22,
+    11
+   ],
+   "tried": 1533,
+   "right": true
+  },
+  {
+   "task": "weight by position: x times index",
+   "prog": [
+    7,
+    32,
+    38,
+    13
+   ],
+   "tried": 38804,
+   "right": true
+  },
+  {
+   "task": "numbers at even positions",
+   "prog": null,
+   "tried": 30000000,
+   "right": false
+  },
+  {
+   "task": "numbers at odd positions",
+   "prog": [
+    7,
+    32,
+    38,
+    2,
+    15,
+    21
+   ],
+   "tried": 15074795,
+   "right": true
+  },
+  {
+   "task": "count of rises between neighbours",
+   "prog": [
+    37,
+    0,
+    19,
+    28
+   ],
+   "tried": 60541,
+   "right": true
+  },
+  {
+   "task": "count of falls between neighbours",
+   "prog": [
+    37,
+    0,
+    18,
+    28
+   ],
+   "tried": 60501,
+   "right": true
+  },
+  {
+   "task": "suffix sums",
+   "prog": [
+    22,
+    35,
+    22
+   ],
+   "tried": 1916,
+   "right": true
+  },
+  {
+   "task": "running maximum from the right",
+   "prog": [
+    22,
+    36,
+    22
+   ],
+   "tried": 1865,
+   "right": true
+  },
+  {
+   "task": "which numbers set a new or equal record (0/1)",
+   "prog": [
+    7,
+    36,
+    20
+   ],
+   "tried": 1696,
+   "right": true
+  },
+  {
+   "task": "drop smallest and largest, sorted",
+   "prog": null,
+   "tried": 30000000,
+   "right": false
+  },
+  {
+   "task": "sum without the extremes",
+   "prog": null,
+   "tried": 30000000,
+   "right": false
+  },
+  {
+   "task": "larger of first and last",
+   "prog": [
+    7,
+    22,
+    17,
+    33
+   ],
+   "tried": 36315,
+   "right": true
+  },
+  {
+   "task": "middle number",
+   "prog": [
+    7,
+    32,
+    2,
+    14,
+    40
+   ],
+   "tried": 688153,
+   "right": true
+  },
+  {
+   "task": "median, upper",
+   "prog": [
+    23,
+    7,
+    22,
+    17,
+    31
+   ],
+   "tried": 811555,
+   "right": true
+  },
+  {
+   "task": "rotate left by one",
+   "prog": [
+    7,
+    1,
+    25,
+    27,
+    1,
+    26
+   ],
+   "tried": 13247261,
+   "right": true
+  },
+  {
+   "task": "largest running total",
+   "prog": [
+    35,
+    30
+   ],
+   "tried": 175,
+   "right": true
+  },
+  {
+   "task": "squares of the evens",
+   "prog": null,
+   "tried": 30000000,
+   "right": false
+  }
+ ],
+ "blind": {
+  "32": 0.012,
+  "2048": 0.14
+ }
+}

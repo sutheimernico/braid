@@ -1,0 +1,89 @@
+import numpy as np
+import torch
+
+from zopf import bench
+from zopf.evaluate import Bench
+from zopf.gate import Gate, pack
+from zopf.lang import parse
+from zopf.loop import ARMS, Hyper, Loop, Memory, frontier
+from zopf.model import Config
+
+CFG = Config(dim=32, layers=1, heads=2, ff=64)
+H = Hyper(propose=128, tasks=8, attempts=4, batch=16, invent_batch=16, steps=1)
+
+
+def check(*texts):
+    return Gate().check(*pack([parse(t) for t in texts]))
+
+
+def test_benchmark_has_100_distinct_tasks():
+    assert len(bench.TASKS) == 100
+    assert len({n for n, _ in bench.TASKS}) == 100
+    assert len(Gate().banned) == 100
+
+
+def test_gate_blocks_every_benchmark_behaviour_even_when_rewritten():
+    fps, stats = Gate().check(*pack(bench.programs()))
+    assert fps == [None] * 100 and stats["benchmark"] == 100
+    fps, stats = check("rev sort", "0 + sum", "sort rev rev")  # sort, sum, sort
+    assert fps == [None] * 3 and stats["benchmark"] == 3
+
+
+def test_gate_blocks_trivial_and_failing_programs():
+    fps, stats = check("rev rev", "drop 5", "5 at", "sort 2 *")
+    assert fps[:3] == [None] * 3 and fps[3] is not None
+    assert (stats["trivial"], stats["invalid"]) == (2, 1)
+
+
+def test_same_behaviour_same_fingerprint():
+    (a, b, c), _ = check("sort 2 *", "2 * sort", "2 * rev")
+    assert a == b != c
+
+
+def test_memory_keeps_the_shortest_program():
+    m = Memory(10, dedupe=True)
+    long, short = pack([parse("2 * sort 0 +"), parse("2 * sort")])[0]
+    assert m.add(b"f", long, 5, 0) and not m.add(b"f", short, 3, 1)
+    assert m.n == 1 and m.plen[0] == 3 and m.shortened == 1
+    assert not m.add(b"f", long, 5, 2) and m.plen[0] == 3
+
+
+def test_frontier_peaks_at_half():
+    w = frontier(np.array([0.0, 0.5, 1.0, np.nan], np.float32))
+    assert w.argmax() == 1 and w[0] == w[2] < w[3] < w[1]
+
+
+def test_no_arm_ever_learns_a_benchmark_behaviour():
+    gate = Gate()
+    for name, arm in ARMS.items():
+        loop = Loop(arm, 0, CFG, H)
+        for _ in range(12):
+            loop.step()
+        mem = loop.mem
+        assert mem.n > 0, name
+        fps = gate.fingerprints(mem.progs[: mem.n], mem.plen[: mem.n])
+        assert not gate.banned & set(fps), name
+
+
+def test_runs_are_reproducible_and_evaluation_does_not_disturb_them():
+    logs = []
+    bench_ = Bench()
+    for evaluate in (False, True):
+        loop = Loop(ARMS["selfplay"], 3, CFG, H)
+        rows = []
+        for _ in range(4):
+            rows.append(loop.step())
+            if evaluate:
+                bench_.score(loop.model, k=2)
+        logs.append(rows)
+    assert logs[0] == logs[1]
+
+
+def test_bench_judges_reference_programs_as_correct():
+    b = Bench()
+    progs, plen = pack(bench.programs())
+    fits, right = b.judge(np.arange(100), progs, plen)
+    assert fits.all() and right.all()
+    fits, right = b.judge(np.arange(100), np.roll(progs, 1, 0), np.roll(plen, 1))
+    assert right.sum() <= 2
+    assert torch.is_grad_enabled()
