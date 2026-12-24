@@ -41,3 +41,5 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
   solve rate at the limit reaches a threshold. `nogate` has no limit.
 - Same time: hyperparameters are tuned only on 150 random held-out behaviours (`Bench.dev()`), which
   are banned from training as well. The benchmark plays no part in tuning.
+- Before any full-size run: "well above blind sampling" in H1 is made precise. H1 counts as shown only
+  if every self-play seed with 32 attempts beats blind guessing with 2,048 attempts (14 %).
