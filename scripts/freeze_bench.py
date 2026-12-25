@@ -1,4 +1,4 @@
-"""Draw the benchmark examples once and freeze them in src/zopf/bench.json.
+"""Draw the benchmark examples once and freeze them in src/braid/bench.json.
 
 Four random examples can be ambiguous ("count zeros" without a zero in sight). A draw is accepted
 when shortest-first brute force finds a program that is also right on the hidden examples, or finds
@@ -11,13 +11,13 @@ from pathlib import Path
 
 import numpy as np
 
-from zopf import bench
-from zopf.gate import examples, pack
-from zopf.lang import MAX_PROG, show
-from zopf.vm import brute, run_batch
+from braid import bench
+from braid.gate import examples, pack
+from braid.lang import MAX_PROG, show
+from braid.vm import brute, run_batch
 
 SHOWN, HIDDEN, SEED, DRAWS, BUDGET = 4, 16, 777, 60, 3_000_000
-OUT = Path(__file__).resolve().parents[1] / "src/zopf/bench.json"
+OUT = Path(__file__).resolve().parents[1] / "src/braid/bench.json"
 
 
 def draw(i):

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from zopf.evaluate import Bench
-from zopf.lang import MAX_PROG, N_WORDS
-from zopf.loop import SHOWN
-from zopf.vm import brute
+from braid.evaluate import Bench
+from braid.lang import MAX_PROG, N_WORDS
+from braid.loop import SHOWN
+from braid.vm import brute
 
 BUDGET = 30_000_000
 b = Bench()

@@ -12,7 +12,7 @@ import type { Choice } from './ui/TaskPanel';
 
 const savedLang = (): Lang => {
   try {
-    return localStorage.getItem('zopf-lang') === 'en' ? 'en' : 'de';
+    return localStorage.getItem('braid-lang') === 'en' ? 'en' : 'de';
   } catch {
     return 'de'; // storage can be blocked; the page works without it
   }
@@ -27,9 +27,9 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = `zopf: ${t.title}`;
+    document.title = `braid: ${t.title}`;
     try {
-      localStorage.setItem('zopf-lang', lang);
+      localStorage.setItem('braid-lang', lang);
     } catch { /* see savedLang */ }
   }, [lang, t]);
 
@@ -48,7 +48,7 @@ export function App() {
     <>
       {run?.note && <p className="note" role="note">{run.note}</p>}
       <nav className="top wide">
-        <span className="mark">zopf</span>
+        <span className="mark">braid</span>
         <a href={CODE_URL}>{t.code}</a>
         <div className="switch" role="group" aria-label={t.langLabel}>
           {(['de', 'en'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}

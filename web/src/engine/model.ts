@@ -1,4 +1,4 @@
-/** The transformer from src/zopf/model.py: RMSNorm, rotary positions, SwiGLU, KV cache. */
+/** The transformer from src/braid/model.py: RMSNorm, rotary positions, SwiGLU, KV cache. */
 import { MAX_PROG } from './lang';
 import { END, N_OUT, WORD0 } from './tokens';
 

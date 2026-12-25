@@ -10,10 +10,10 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from .model import Zopf
+from .model import Braid
 
 
-def quantize(model: Zopf) -> tuple[dict, bytes]:
+def quantize(model: Braid) -> tuple[dict, bytes]:
     blob, tensors = bytearray(), []
 
     def put(a: np.ndarray) -> int:

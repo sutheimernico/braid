@@ -1,9 +1,9 @@
 import numpy as np
 import torch
 
-from zopf.dream import DreamCfg, closeness, dream
-from zopf.evaluate import Bench
-from zopf.model import Config, Zopf
+from braid.dream import DreamCfg, closeness, dream
+from braid.evaluate import Bench
+from braid.model import Braid, Config
 
 CFG = DreamCfg(rounds=3, samples=32, steps=1, batch=8)
 
@@ -27,7 +27,7 @@ def test_closeness():
 
 def test_dreaming_leaves_the_original_weights_alone():
     torch.manual_seed(0)
-    m = Zopf(Config(dim=32, layers=1, heads=2, ff=64))
+    m = Braid(Config(dim=32, layers=1, heads=2, ff=64))
     before = {k: v.clone() for k, v in m.state_dict().items()}
     res = dream(m, *task("median, upper"), seed=0, cfg=CFG)
     assert res["prog"] is None and res["samples"] == 96 and len(res["rounds"]) == 3
@@ -36,7 +36,7 @@ def test_dreaming_leaves_the_original_weights_alone():
 
 def test_only_the_shown_examples_are_used():
     torch.manual_seed(0)
-    m = Zopf(Config(dim=32, layers=1, heads=2, ff=64))
+    m = Braid(Config(dim=32, layers=1, heads=2, ff=64))
     x, xn, y, yn = task("median, upper")
     y2 = y.copy()
     y2[4:] = 7  # corrupt every hidden answer

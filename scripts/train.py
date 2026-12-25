@@ -20,9 +20,9 @@ os.environ["OMP_NUM_THREADS"] = str(a.threads)
 
 import torch  # noqa: E402 (thread count must be set first)
 
-from zopf.evaluate import Bench  # noqa: E402
-from zopf.loop import ARMS, Hyper, train  # noqa: E402
-from zopf.model import Config  # noqa: E402
+from braid.evaluate import Bench  # noqa: E402
+from braid.loop import ARMS, Hyper, train  # noqa: E402
+from braid.model import Config  # noqa: E402
 
 torch.set_num_threads(a.threads)
 out = a.out or Path("runs") / f"{a.arm}-s{a.seed}"

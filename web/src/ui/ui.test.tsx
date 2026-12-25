@@ -152,7 +152,7 @@ describe('page', () => {
     fireEvent.click(screen.getByText('EN'));
     expect(screen.getByText('Fits all four examples.')).toBeTruthy();
     expect(screen.getByTestId('taskname').textContent).toBe('sort descending');
-    expect(localStorage.getItem('zopf-lang')).toBe('en');
+    expect(localStorage.getItem('braid-lang')).toBe('en');
   });
 
   it('fills the task grid with age and sends a tapped task to the top', async () => {

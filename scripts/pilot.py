@@ -27,9 +27,9 @@ def run(name: str, minutes: float) -> None:
     import torch
 
     torch.set_num_threads(1)
-    from zopf.evaluate import Bench
-    from zopf.loop import ARMS, Hyper, Loop
-    from zopf.model import Config
+    from braid.evaluate import Bench
+    from braid.loop import ARMS, Hyper, Loop
+    from braid.model import Config
 
     arm, cfg, hyper = VARIANTS[name]
     loop = Loop(ARMS[arm], 100, replace(Config(), **cfg), replace(Hyper(), **hyper))

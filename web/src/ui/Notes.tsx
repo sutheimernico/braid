@@ -1,6 +1,6 @@
 import { usePage } from './context';
 
-export const CODE_URL = 'https://github.com/sutheimernico/zopf';
+export const CODE_URL = 'https://github.com/sutheimernico/braid';
 const PAPERS = [
   ['Self-Play Pretraining with Zero Data', '2609.30063'],
   ['Absolute Zero', '2505.03335'],

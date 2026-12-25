@@ -1,12 +1,12 @@
 import numpy as np
 import torch
 
-from zopf import bench
-from zopf.evaluate import Bench
-from zopf.gate import Gate, pack
-from zopf.lang import parse
-from zopf.loop import ARMS, Hyper, Loop, Memory, frontier
-from zopf.model import Config
+from braid import bench
+from braid.evaluate import Bench
+from braid.gate import Gate, pack
+from braid.lang import parse
+from braid.loop import ARMS, Hyper, Loop, Memory, frontier
+from braid.model import Config
 
 CFG = Config(dim=32, layers=1, heads=2, ff=64)
 H = Hyper(propose=128, tasks=8, attempts=4, batch=16, invent_batch=16, steps=1)

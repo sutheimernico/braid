@@ -1,12 +1,12 @@
 import torch
 
-from zopf.export import dequantize, quantize
-from zopf.model import Config, Zopf
+from braid.export import dequantize, quantize
+from braid.model import Braid, Config
 
 
 def test_roundtrip_error_is_within_half_a_step():
     torch.manual_seed(0)
-    m = Zopf(Config(dim=32, layers=1, heads=2, ff=64))
+    m = Braid(Config(dim=32, layers=1, heads=2, ff=64))
     torch.nn.init.normal_(m.head.weight, std=0.1)
     back = dequantize(*quantize(m))
     for name, p in m.state_dict().items():

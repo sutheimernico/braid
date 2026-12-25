@@ -3,8 +3,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from zopf.lang import MAX_IN_LEN, N_WORDS, WORDS, parse, run
-from zopf.vm import OUT_FAIL, OUT_INT, brute, run_batch
+from braid.lang import MAX_IN_LEN, N_WORDS, WORDS, parse, run
+from braid.vm import OUT_FAIL, OUT_INT, brute, run_batch
 
 
 def c_run(prog, xs):

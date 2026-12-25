@@ -1,4 +1,4 @@
-/** The data gate, replayed in the browser for the page's walkthrough (see src/zopf/gate.py). */
+/** The data gate, replayed in the browser for the page's walkthrough (see src/braid/gate.py). */
 import { run, same } from './lang';
 import { rng } from './rng';
 import { judge, type Example } from './solve';

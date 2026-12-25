@@ -1,5 +1,5 @@
 [project]
-name = "zopf"
+name = "braid"
 version = "0.1.0"
 description = "A transformer that starts from random weights, invents its own programming tasks, and teaches itself to solve them. No training data, no pretrained model."
 readme = "README.md"

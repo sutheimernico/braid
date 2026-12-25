@@ -1,9 +1,9 @@
 import torch
 
-from zopf.lang import parse
-from zopf.model import Config, Zopf
-from zopf.muon import Muon
-from zopf.tokens import INVENT, PROG, SOLVE, VAL0, WORD0, train_batch
+from braid.lang import parse
+from braid.model import Braid, Config
+from braid.muon import Muon
+from braid.tokens import INVENT, PROG, SOLVE, VAL0, WORD0, train_batch
 
 CFG = Config(dim=32, layers=2, heads=2, ff=64)
 
@@ -25,7 +25,7 @@ def test_muon_matches_torch_reference():
 
 def _untrained():
     torch.manual_seed(1)
-    m = Zopf(CFG)
+    m = Braid(CFG)
     for p in m.parameters():
         if p.ndim == 2:
             torch.nn.init.normal_(p, std=0.3)  # zero-init layers would hide cache bugs
@@ -48,7 +48,7 @@ def test_cached_batched_sampling_equals_full_forward():
 
 
 def test_word_dropout_never_blocks_ending():
-    m = Zopf(CFG)
+    m = Braid(CFG)
     _, plen = m.sample([[INVENT]], 400, word_dropout=0.5)
     assert plen.min() >= 1 and (plen < 10).any()
 

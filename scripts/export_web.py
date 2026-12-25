@@ -10,11 +10,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from zopf.export import dequantize, quantize
-from zopf.lang import MAX_IN_LEN, N_WORDS, WORDS, run, show
-from zopf.loop import load
-from zopf.model import Config, Zopf
-from zopf.tokens import INVENT, encode_task
+from braid.export import dequantize, quantize
+from braid.lang import MAX_IN_LEN, N_WORDS, WORDS, run, show
+from braid.loop import load
+from braid.model import Braid, Config
+from braid.tokens import INVENT, encode_task
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "web/public/data"
@@ -59,7 +59,7 @@ def fixtures():
         if out is not None or rng.random() < 0.05:
             vm.append([show(prog), xs, out])
     torch.manual_seed(0)
-    m = Zopf(Config(dim=32, layers=2, heads=2, ff=48))
+    m = Braid(Config(dim=32, layers=2, heads=2, ff=48))
     for p in m.parameters():
         if p.ndim == 2:
             torch.nn.init.normal_(p, std=0.3)
@@ -105,7 +105,7 @@ if __name__ == "__main__":
                  inventions=[show(p[:n]) for p, n in zip(progs, plen, strict=True)])
         )  # fmt: skip
     meta = json.loads((a.hero / "meta.json").read_text())
-    bench = json.loads((ROOT / "src/zopf/bench.json").read_text())
+    bench = json.loads((ROOT / "src/braid/bench.json").read_text())
     arms = {}
     for d in [a.hero, *a.arms]:
         m = json.loads((d / "meta.json").read_text())

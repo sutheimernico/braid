@@ -18,7 +18,7 @@ import torch
 
 from .gate import Gate, examples
 from .lang import MAX_PROG, N_WORDS, show
-from .model import Config, Zopf
+from .model import Braid, Config
 from .muon import Muon
 from .tokens import INVENT, encode_task, train_batch
 from .vm import run_batch
@@ -116,7 +116,7 @@ def frontier(rate):
     return 0.02 + 0.98 * 4 * rate * (1 - rate)
 
 
-def optimizers(model: Zopf, h: Hyper):
+def optimizers(model: Braid, h: Hyper):
     hidden = [p for n, p in model.blocks.named_parameters() if p.ndim == 2]
     ids = {id(p) for p in hidden}
     rest = [p for p in model.parameters() if id(p) not in ids]
@@ -131,7 +131,7 @@ class Loop:
         self.arm, self.h, self.seed = arm, h or Hyper(), seed
         torch.manual_seed(seed)
         self.rng = np.random.default_rng(seed)
-        self.model = Zopf(cfg or Config())
+        self.model = Braid(cfg or Config())
         self.opts = optimizers(self.model, self.h)
         self.gate = Gate()
         self.mem = Memory(self.h.max_known, dedupe=arm.gate)
@@ -275,9 +275,9 @@ def save(loop: Loop, path: Path) -> None:
                 "compute": loop.compute}, path)  # fmt: skip
 
 
-def load(path: Path) -> tuple[Zopf, dict]:
+def load(path: Path) -> tuple[Braid, dict]:
     d = torch.load(path, weights_only=True)
-    model = Zopf(Config(**d["config"]))
+    model = Braid(Config(**d["config"]))
     model.load_state_dict(d["model"])
     return model.eval(), d
 

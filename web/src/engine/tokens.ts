@@ -1,4 +1,4 @@
-/** Token layout, mirrors src/zopf/tokens.py. */
+/** Token layout, mirrors src/braid/tokens.py. */
 import { MAX_OUT, WORDS } from './lang';
 import type { Example } from './solve';
 

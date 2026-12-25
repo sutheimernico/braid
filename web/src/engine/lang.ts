@@ -1,4 +1,4 @@
-/** The braid language. Mirrors src/zopf/lang.py; fixtures.json holds the two together. */
+/** The braid language. Mirrors src/braid/lang.py; fixtures.json holds the two together. */
 
 export const WORDS = [
   '0', '1', '2', '3', '4', '5', '10',

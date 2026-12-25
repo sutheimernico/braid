@@ -1,4 +1,4 @@
-# zopf: design
+# braid: design
 
 Status: approved scope "build it overnight" (Nico, 2026-12-24). Decisions below were taken by the
 lead without a further approval round.
@@ -9,7 +9,8 @@ pretrained weights and no human examples. One model plays two roles: it *invents
 and it *solves* tasks (four input/output examples in, a program out). An interpreter runs every
 program and is the only source of truth.
 
-The name: Baron Münchhausen pulled himself out of a swamp by his own braid (German: *Zopf*).
+The name: inventing, solving and checking are three strands of one loop. The picture behind it is
+Baron Münchhausen, who pulled himself out of a swamp by his own hair.
 
 ## Why this and not a tuned 7B model
 The machine has no usable GPU. Fine-tuning a pretrained model overnight on a CPU would be a few

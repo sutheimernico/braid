@@ -1,7 +1,7 @@
-# Brief: the zopf web page
+# Brief: the braid web page
 
-Read first: `docs/superpowers/specs/2026-12-25-zopf-design.md`, `docs/experiments.md`,
-`src/zopf/{lang,tokens,model,loop,dream,export}.py`, `scripts/export_web.py`.
+Read first: `docs/superpowers/specs/2026-12-25-braid-design.md`, `docs/experiments.md`,
+`src/braid/{lang,tokens,model,loop,dream,export}.py`, `scripts/export_web.py`.
 
 ## Goal
 One static page that makes a visitor say "wait, it taught itself that, from nothing?" within ten

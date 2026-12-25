@@ -20,7 +20,7 @@ const de = {
   infoLabel: (what: string) => `Was heißt „${what}“?`,
   hero: {
     slider: 'Alter des Modells',
-    sliderHint: 'Zieh am Zopf: links frisch geboren, rechts ausgelernt',
+    sliderHint: 'Zieh am Strang: links frisch geboren, rechts ausgelernt',
     birth: 'Geburt',
     minutes: (m: number) => `${m} Min.`,
     hours: (h: number, m: number) => (m ? `${h} Std. ${m} Min.` : `${h} Std.`),
@@ -201,7 +201,7 @@ const de = {
       'Vier Beispiele lassen manchmal mehrere Regeln zu. Dann kann eine passende Antwort trotzdem falsch sein.',
     ],
     papersTitle: 'Darauf baut es auf',
-    name: 'Der Name kommt von Münchhausen. Der hat sich am eigenen Zopf aus dem Sumpf gezogen.',
+    name: 'Braid heißt Flechtwerk: Erfinden, Lösen und Aussortieren greifen ineinander. Das Bild stammt von Münchhausen, der sich am eigenen Haar aus dem Sumpf zog.',
   },
   words: {
     '0': 'legt 0 auf den Stapel', '1': 'legt 1 auf den Stapel', '2': 'legt 2 auf den Stapel', '3': 'legt 3 auf den Stapel',
@@ -375,7 +375,7 @@ const en: Strings = {
       'Four examples sometimes allow several rules. Then an answer that fits can still be wrong.',
     ],
     papersTitle: 'What it builds on',
-    name: 'The name comes from Baron Münchhausen, who pulled himself out of a swamp by his own braid (German: Zopf).',
+    name: 'Inventing, solving and checking are braided into one loop. The picture is Baron Münchhausen, who pulled himself out of a swamp by his own hair.',
   },
   words: {
     '0': 'puts 0 on the stack', '1': 'puts 1 on the stack', '2': 'puts 2 on the stack', '3': 'puts 3 on the stack', '4': 'puts 4 on the stack', '5': 'puts 5 on the stack', '10': 'puts 10 on the stack',

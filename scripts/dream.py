@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from zopf.dream import DreamCfg, dream
-from zopf.evaluate import Bench
-from zopf.lang import MAX_PROG, show
-from zopf.loop import load
+from braid.dream import DreamCfg, dream
+from braid.evaluate import Bench
+from braid.lang import MAX_PROG, show
+from braid.loop import load
 
 
 def one(job):

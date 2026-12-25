@@ -54,7 +54,7 @@ class Block(nn.Module):
         return x + self.down(a * F.silu(g)), (k, v)
 
 
-class Zopf(nn.Module):
+class Braid(nn.Module):
     def __init__(self, c: Config = Config()):  # noqa: B008 (frozen dataclass)
         super().__init__()
         self.c = c
