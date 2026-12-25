@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 
 from braid.lang import parse
@@ -61,3 +62,10 @@ def test_loss_only_covers_the_program():
     ids, tgt = train_batch([[SOLVE, VAL0, PROG]], prog, [2])
     assert ids.shape == (1, 5) and (tgt >= 0).sum() == 3
     assert tgt[0, :2].tolist() == [-1, -1]
+
+
+def test_requested_lengths_are_kept():
+    want = np.arange(400) % 10 + 1
+    torch.manual_seed(0)
+    _, plen = Braid(CFG).sample([[INVENT]], 400, word_dropout=0.5, lengths=want)
+    assert (plen == want).all()

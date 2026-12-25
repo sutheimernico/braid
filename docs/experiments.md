@@ -43,3 +43,9 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
   are banned from training as well. The benchmark plays no part in tuning.
 - Before any full-size run: "well above blind sampling" in H1 is made precise. H1 counts as shown only
   if every self-play seed with 32 attempts beats blind guessing with 2,048 attempts (14 %).
+- 2026-12-25 04:45, before any full-size run: a first pilot (6 variants, 18 minutes, dev set only, all
+  scores at or near 0) exposed a flaw in the length limit. With free lengths the untrained inventor
+  mostly wrote programs far above the limit, then learned to write only short ones, so a higher limit
+  would hardly have been used. Now the curriculum sets the length and the proposer only chooses the
+  words: lengths are uniform from 1 to the current limit, for every gated arm, random proposals
+  included. `nogate` keeps free lengths.

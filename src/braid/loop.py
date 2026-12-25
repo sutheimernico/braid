@@ -144,14 +144,19 @@ class Loop:
     # -- the four moves ----------------------------------------------------------------------
 
     def invent(self):
+        """Propose programs. Gated arms get lengths up to the current limit, spread evenly: left
+        alone, the inventor keeps to the lengths it has already learned and never reaches new ones.
+        """
         h = self.h
+        n = h.propose * self.arm.flood
+        plen = self.rng.integers(1, self.cap + 1, n).astype(np.int8)
         if self.arm.proposer == "random":
-            n = h.propose * self.arm.flood
-            plen = self.rng.integers(1, MAX_PROG + 1, n).astype(np.int8)
             progs = self.rng.integers(0, N_WORDS, (n, MAX_PROG)).astype(np.int8)
             progs[np.arange(MAX_PROG) >= plen[:, None]] = 0
             return progs, plen
-        progs, plen = self.model.sample([[INVENT]], h.propose, word_dropout=h.word_dropout)
+        progs, plen = self.model.sample(
+            [[INVENT]], n, word_dropout=h.word_dropout, lengths=plen if self.arm.gate else None
+        )
         self.compute += int(plen.sum()) + 1
         return progs, plen
 

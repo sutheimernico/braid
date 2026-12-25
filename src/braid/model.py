@@ -93,10 +93,13 @@ class Braid(nn.Module):
         return ce.sum() / len(rows)
 
     @torch.inference_mode()
-    def sample(self, prompts, k: int, temperature=1.0, word_dropout=0.0, greedy=False):
+    def sample(
+        self, prompts, k: int, temperature=1.0, word_dropout=0.0, greedy=False, lengths=None
+    ):
         """k programs per prompt. Returns programs [n*k, MAX_PROG] (int8) and lengths.
 
-        A program that never ends gets length MAX_PROG; it is executed like any other.
+        A program that never ends gets length MAX_PROG; it is executed like any other. `lengths`
+        fixes the length of every program, the model then only chooses the words.
         """
         n, width = len(prompts), max(map(len, prompts))
         ids = torch.zeros(n, width, dtype=torch.long)
@@ -122,14 +125,19 @@ class Braid(nn.Module):
         out = torch.zeros(m, MAX_PROG, dtype=torch.int8)
         plen = torch.full((m,), MAX_PROG, dtype=torch.long)
         rows = torch.arange(m)  # sequences still being written
+        want = None if lengths is None else torch.as_tensor(lengths, dtype=torch.long)
         for t in range(MAX_PROG):
             step = logits.masked_fill(ban[rows], -torch.inf)
             if t == 0:
                 step[:, END] = -torch.inf  # the empty program is never an answer
+            if want is not None:
+                step[want[rows] > t, END] = -torch.inf
             if greedy:
                 tok = step.argmax(-1)
             else:
                 tok = torch.multinomial(F.softmax(step / temperature, -1), 1)[:, 0]
+            if want is not None:
+                tok[want[rows] == t] = END
             done = tok == END
             plen[rows[done]] = t
             keep = ~done
