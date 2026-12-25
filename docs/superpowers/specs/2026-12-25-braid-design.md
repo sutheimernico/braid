@@ -52,3 +52,9 @@ training in every arm, including the primitives themselves ("sort", "sum" as who
 ## Demo
 A static page. The trained checkpoints run in the browser: type examples, watch the same question
 answered by the model at different ages.
+
+## Outcome (2026-12-25)
+The loop above is the first version. It solved 6 and 7 of 100 tasks and was replaced the same day: the network now rates the next
+word from the states the interpreter has reached, and a best-first search uses the ratings (`climb.py`, `search.py`,
+`state.py`). Inventing tasks with the model was dropped, because it brought nothing in pilots. Second version: 52 and 54 with 50 opened states, blind
+search 36. All three registered goals were missed. Numbers and deviations: `docs/experiments.md`.

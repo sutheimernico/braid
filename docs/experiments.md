@@ -181,3 +181,41 @@ four examples do not settle the question.
 four only reject programs that fit those by luck, and the search goes on. Blind search gets the same eight. Right still means right on
 all 20. Nothing to tune; all four runs and blind search are scored once at 50, 500 and 5,000 opened states.
 **Status.** Exploratory, it does not replace H6 to H8.
+
+## Results of the second version (2026-12-25)
+
+375,088 parameters, last checkpoint, 100 benchmark tasks. Percent solved by number of opened states.
+
+| Shown examples | Run | 10 | 50 | 500 | 5,000 |
+|---|---|---|---|---|---|
+| 4 (registered) | `braid` 0 | 37 | 52 | 61 | 66 |
+| | `braid` 1 | 42 | 54 | 62 | 67 |
+| | `nosearch` 0 | 40 | 53 | 61 | 67 |
+| | `nosearch` 1 | 41 | 54 | 63 | 68 |
+| | blind | not measured | 36 | 53 | 74 |
+| 8 (exploratory) | `braid` 0 | | 56 | 71 | 82 |
+| | `braid` 1 | | 59 | 72 | 82 |
+| | `nosearch` 0 | | 57 | 69 | 81 |
+| | `nosearch` 1 | | 56 | 71 | 82 |
+| | blind | | 36 | 53 | 74 |
+
+- **H6 missed, narrowly.** 52 and 54 against a bar of more than 53: one run of two is above it.
+- **H7 missed.** 52 and 54 against more than 74.
+- **H8 missed.** `braid` 52 and 54, `nosearch` 53 and 54. Learning from its own search brought nothing measurable on these tasks. The gain
+  comes from training on random programs together with the guided search.
+- **What holds.** All four trained runs beat blind search at the same number of opened states for 50 and 500. With four examples
+  blind search is ahead at 5,000.
+- **Why (exploratory).** A longer search finds more programs that fit four examples by luck. Blind search tries short programs first,
+  and short programs are right more often. With eight examples the trained runs lead at all three budgets, and 500 opened states
+  bring them to 69 to 72, close to what blind search needs 5,000 for (74).
+- **Blind share (`doubt`).** Means on the tuning tasks: 0.7425 at 0, 0.7425 at 0.05, 0.7392 at 0.15, 0.7358 at 0.3, 0.7233 at 0.5. By the
+  rule the value stays 0, so no extra benchmark run was made.
+- An opened state is not a second: one look of the network costs more time than one blind state.
+
+**Deviations and disclosures.**
+- The runs shared 3 cores for the first minutes and 2 after that, and were frozen whenever the CPU reached 82 °C. The budget is CPU
+  time, so this does not change it.
+- Interim scores were looked at after 9 CPU minutes. Nothing in the running arms was changed after that.
+- The first attempt at the final scoring was stopped because four processes at once ran out of memory. Search groups became smaller, and the
+  5,000 budget is measured on the benchmark only, not on the tuning tasks.
+- The two runs per arm are few. A small effect of learning from search cannot be excluded.

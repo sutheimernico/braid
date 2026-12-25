@@ -111,12 +111,14 @@ if __name__ == "__main__":
     arms = {}
     for d in {p.resolve(): p for p in [a.hero, *a.arms]}.values():
         c = json.loads((d / "config.json").read_text())
-        final = d / "final.json"
+        final, eight = d / "final.json", d / "eight.json"
         arms.setdefault(c["arm"], []).append(
             dict(seed=c["seed"], curve=[[e["spent"], e["bench"]["solved"]] for e in read(d)[1]],
-                 budgets=json.loads(final.read_text())["bench"] if final.exists() else {})
+                 budgets=json.loads(final.read_text())["bench"] if final.exists() else {},
+                 eight=json.loads(eight.read_text()) if eight.exists() else {})
         )  # fmt: skip
     blind = json.loads((ROOT / "data/blind.json").read_text())
+    more = json.loads((ROOT / "data/blind_eight.json").read_text())
     res = dict(
         note=a.note, params=cfg["params"], minutes=cfg["minutes"],
         opened=50, width=1, words=N_WORDS,
@@ -129,6 +131,7 @@ if __name__ == "__main__":
             for r in json.loads((ROOT / "src/braid/bench.json").read_text())
         ],
         blind={k.split("@")[1]: v for k, v in blind.items() if k.startswith("bench@")},
+        blind_eight=more,
     )  # fmt: skip
     (DATA / "run.json").write_text(json.dumps(res, separators=(",", ":")))
     FIX.write_text(json.dumps(fixtures(), separators=(",", ":")))
