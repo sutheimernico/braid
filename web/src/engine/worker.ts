@@ -1,18 +1,19 @@
-/** Runs checkpoints off the main thread. A new request replaces the one in progress. */
-import { Model, type Manifest } from './model';
-import { rng } from './rng';
-import { attempts, type Attempt, type Example } from './solve';
+/** Runs searches off the main thread. A new request replaces the one in progress. */
+import type { Example } from './judge';
+import { Policy, type Manifest } from './policy';
+import { search, type Opened } from './search';
 
-export type Request = { id: number; url: string; manifest: Manifest; examples: Example[]; k: number; seed: number };
+/** Without a model the search is blind. */
+export type Request = { id: number; model: { url: string; manifest: Manifest } | null; examples: Example[]; limit: number };
 export type Reply = { id: number } & (
   | { type: 'ready' }
-  | { type: 'attempt'; attempt: Attempt }
+  | { type: 'opened'; opened: Opened[] }
   | { type: 'done' }
   | { type: 'error'; message: string }
 );
 
 const files = new Map<string, Promise<ArrayBuffer>>();
-let current: { url: string; model: Model } | null = null;
+let current: { url: string; policy: Policy } | null = null;
 let latest = 0;
 
 function weights(url: string): Promise<ArrayBuffer> {
@@ -30,6 +31,7 @@ function weights(url: string): Promise<ArrayBuffer> {
 
 const send = (m: Reply) => postMessage(m);
 const breathe = () => new Promise((r) => setTimeout(r, 0)); // lets a newer request in
+const SLICE = 30; // ms of work between two messages
 
 self.onmessage = async ({ data: q }: MessageEvent<Request | { warm: string[] }>) => {
   if ('warm' in q) {
@@ -38,18 +40,25 @@ self.onmessage = async ({ data: q }: MessageEvent<Request | { warm: string[] }>)
   }
   latest = q.id;
   try {
-    if (current?.url !== q.url) {
-      const blob = await weights(q.url);
+    if (q.model && current?.url !== q.model.url) {
+      const { url, manifest } = q.model;
+      const blob = await weights(url);
       if (latest !== q.id) return;
-      current = { url: q.url, model: new Model(q.manifest, blob) };
+      current = { url, policy: new Policy(manifest, blob) };
     }
     send({ id: q.id, type: 'ready' });
-    const { model } = current;
-    for (const attempt of attempts(model, q.examples, q.k, rng(q.seed))) {
-      send({ id: q.id, type: 'attempt', attempt });
+    let batch: Opened[] = [];
+    let since = performance.now();
+    for (const o of search(q.model && current!.policy, q.examples, q.limit)) {
+      batch.push(o);
+      if (performance.now() - since < SLICE) continue;
+      send({ id: q.id, type: 'opened', opened: batch });
+      batch = [];
       await breathe();
       if (latest !== q.id) return;
+      since = performance.now();
     }
+    if (batch.length) send({ id: q.id, type: 'opened', opened: batch });
     send({ id: q.id, type: 'done' });
   } catch (e) {
     send({ id: q.id, type: 'error', message: e instanceof Error ? e.message : String(e) });

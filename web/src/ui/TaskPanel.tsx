@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { showValue, type Value } from '../engine/lang';
-import type { Attempt, Example } from '../engine/solve';
+import type { Example } from '../engine/judge';
 import { format, parseInput, parseOutput, type Problem } from '../data/examples';
 import { SHOWN } from '../data/derive';
 import { usePage } from './context';
@@ -8,9 +8,9 @@ import { taskName } from './taskNames';
 
 export type Choice = { kind: 'bench'; index: number } | { kind: 'own'; examples: Example[] };
 
-type Props = { choice: Choice; examples: Example[]; attempt: Attempt | undefined; onChoose: (c: Choice) => void; onTouch: () => void };
+type Props = { choice: Choice; examples: Example[]; onChoose: (c: Choice) => void; onTouch: () => void };
 
-export function TaskPanel({ choice, examples, attempt, onChoose, onTouch }: Props) {
+export function TaskStrip({ choice, examples, onChoose, onTouch }: Props) {
   const { t, run, lang } = usePage();
   const [open, setOpen] = useState<'pick' | 'write' | null>(null);
   const show = (which: 'pick' | 'write') => {
@@ -23,22 +23,12 @@ export function TaskPanel({ choice, examples, attempt, onChoose, onTouch }: Prop
   };
   return (
     <div className="task">
-      <h2 data-testid="taskname">{choice.kind === 'bench' ? taskName(run.tasks[choice.index]!.name, lang) : t.task.own}</h2>
-      <p className="ask">{t.task.ask}</p>
+      <div>
+        <h2 data-testid="taskname">{choice.kind === 'bench' ? taskName(run.tasks[choice.index]!.name, lang) : t.task.own}</h2>
+        <p className="ask">{t.task.ask}</p>
+      </div>
       <ul className="examples">
-        {examples.map(([x, y], i) => {
-          const ok = attempt?.ok[i];
-          const got = attempt?.outs[i];
-          return (
-            <li key={i} className={attempt ? (ok ? 'ok' : 'no') : undefined} style={{ '--i': i } as React.CSSProperties}>
-              <span>{showValue(x)}</span>
-              <span aria-hidden="true">→</span>
-              <span>{showValue(y)}</span>
-              {/* What the program on screen actually returns, so that "wrong" is something you can see. */}
-              <span className={got === null ? 'got crash' : 'got'}>{attempt ? (ok ? '✓' : got === null ? '×' : showValue(got!)) : ''}</span>
-            </li>
-          );
-        })}
+        {examples.map(([x, y], i) => <li key={i}>{showValue(x)} <span aria-hidden="true">→</span> <b>{showValue(y)}</b></li>)}
       </ul>
       <p className="acts">
         <button className="quiet" onClick={() => show('pick')}>{t.task.pick}</button>
@@ -83,7 +73,7 @@ function Picker({ onPick, current }: { onPick: (i: number) => void; current: num
       <ul className="picker">
         {run.tasks.map((task, i) => (
           <li key={task.name}>
-            <button className={run.ages[age]!.tries[i] ? 'solved' : undefined} aria-current={i === current || undefined} onClick={() => onPick(i)}>
+            <button className={run.ages[age]!.tasks[i]![0] ? 'solved' : undefined} aria-current={i === current || undefined} onClick={() => onPick(i)}>
               {taskName(task.name, lang)}
             </button>
           </li>

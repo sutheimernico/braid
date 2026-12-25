@@ -5,10 +5,10 @@ import { Info, ageText, usePage, useReducedMotion, useWidth } from './context';
 
 export const HAIR = {
   invent: { dark: '#7a5410', mid: '#e0ac3c', light: '#fbe08c' },
-  solve: { dark: '#57290c', mid: '#ab6326', light: '#dc9a52' },
-  check: { dark: '#75694a', mid: '#cfc39c', light: '#f7f1d8' },
+  search: { dark: '#57290c', mid: '#ab6326', light: '#dc9a52' },
+  shorten: { dark: '#75694a', mid: '#cfc39c', light: '#f7f1d8' },
 } as const;
-const ORDER = ['invent', 'solve', 'check'] as const;
+const ORDER = ['invent', 'search', 'shorten'] as const;
 const THUMB = 44;
 
 /**
@@ -22,16 +22,17 @@ export function Landscape({ onTouch }: { onTouch: () => void }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const small = width < 700;
-  const height = small ? 208 : 300;
+  const height = small ? 196 : 262;
   const water = height - (small ? 52 : 62);
-  const left = small ? 34 : Math.max(48, (width - 1200) / 2 + 24);
+  const left = small ? 58 : Math.max(96, (width - 1200) / 2 + 84); // room for the scale
+
   const right = small ? 40 : Math.max(110, (width - 1200) / 2 + 70);
   const n = run.ages.length;
   const reach = small ? 11 : 17;
 
-  const best = Math.max(...run.ages.map((a) => a.solved), 0.05);
+  const best = Math.max(...run.ages.map((a) => a.solved), run.blind[String(run.opened)]?.solved ?? 0, 0.05);
   const grid = best > 0.5 ? 0.25 : best > 0.2 ? 0.1 : 0.05;
-  const plot = water - (small ? 60 : 82);
+  const plot = water - (small ? 60 : 78);
 
   const g = useMemo(() => {
     if (!width) return null;
@@ -152,8 +153,12 @@ export function Landscape({ onTouch }: { onTouch: () => void }) {
     reeds(c, width, water, small);
   }, [g, end, width, height, water, reach, small]);
 
+  // What blind search solves with the same work: where a newborn starts and what practice has to beat.
+  const blind = run.blind[String(run.opened)]?.solved;
+  const labelX = width * (small ? 0.4 : 0.52);
+  const clear = !!g && blind !== undefined && g.f.every((p) => p.x < labelX - 10 || p.x > labelX + (small ? 170 : 230) || p.y < g.yOf(blind) - reach - 2 || p.y > g.yOf(blind) + reach + 26);
   const a = run.ages[age]!;
-  const label = age === 0 ? t.hero.birth : t.hero.old(ageText(t, a.seconds, age));
+  const label = age === 0 ? t.hero.birth : t.hero.old(ageText(t, a.spent, age));
   const solved = Math.round(a.solved * run.tasks.length);
   const ticks = Array.from({ length: Math.floor(best / grid) }, (_, i) => (i + 1) * grid);
   // The flag floats clear of the curve wherever it would cover a peak; a thread ties it to the end.
@@ -167,7 +172,11 @@ export function Landscape({ onTouch }: { onTouch: () => void }) {
       {g && ticks.map((v) => (
         <span key={v} className="tick" style={{ top: g.yOf(v) }} aria-hidden="true">{!(end && end.x < 190 && Math.abs(peak - reach - 14 - g.yOf(v)) < 30) && <i>{Math.round(v * 100)}</i>}</span>
       ))}
-      {g && <span className="axisname" style={{ top: g.yOf(ticks[ticks.length - 1] ?? best) }} aria-hidden="true">{t.hero.axis}</span>}
+      {g && blind !== undefined && (
+        <span className="bar" style={{ top: g.yOf(blind) }} aria-hidden="true">
+          {clear && <i style={{ left: labelX }}>{t.hero.blind(Math.round(blind * 100))}</i>}
+        </span>
+      )}
       <canvas ref={canvas} width={width * (g?.dpr ?? 1)} height={height * (g?.dpr ?? 1)} style={{ width, height }} aria-hidden="true" />
       {g && end && (
         <>
@@ -187,7 +196,7 @@ export function Landscape({ onTouch }: { onTouch: () => void }) {
           <span className="agelabel" style={{ left: Math.min(width - 76, Math.max(48, end.x)), top: water + 32 }} aria-hidden="true">{label}</span>
           <p className={`flag${flip ? ' flip' : ''}`} style={{ left: end.x, top: peak - reach }}>
             <b>{t.hero.solved(solved, run.tasks.length)}</b>
-            <Info what={t.hero.solved(solved, run.tasks.length)}>{t.hero.solvedInfo(run.k)}</Info>
+            <Info what={t.hero.solved(solved, run.tasks.length)}>{t.hero.solvedInfo(run.opened)}</Info>
           </p>
         </>
       )}

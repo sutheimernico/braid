@@ -58,7 +58,7 @@ export function frames(path: Point[], gap = 2): Frame[] {
 export const swing = (t: number) => ({ side: Math.sin(t), height: Math.sin(2 * t) });
 export const PHASES = [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3] as const;
 
-const noise = (i: number) => {
+export const noise = (i: number) => {
   const v = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };

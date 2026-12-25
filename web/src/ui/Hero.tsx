@@ -1,59 +1,82 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SHOWN, worked } from '../data/derive';
-import { useSolver } from '../engine/useSolver';
-import { Answer } from './Answer';
-import { usePage, useReducedMotion } from './context';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SHOWN, outcome, raceResult, worked, type Outcome } from '../data/derive';
+import type { Example } from '../engine/judge';
+import { WORDS } from '../engine/lang';
+import { foundBy, type Opened } from '../engine/search';
+import { useSearch, type Search } from '../engine/useSearch';
+import { Info, ageText, usePage, useReducedMotion } from './context';
 import { Landscape, StrandLegend } from './Landscape';
-import { TaskPanel, type Choice } from './TaskPanel';
-import { usePlayback } from './usePlayback';
+import { Look } from './Look';
+import { Loom } from './Loom';
+import { TaskStrip, type Choice } from './TaskPanel';
+import { useRace, type Lane as Progress } from './useRace';
 
-export const weightsUrl = (file: string) => new URL(`data/${file}`, document.baseURI).href;
+const weightsUrl = (file: string) => new URL(`data/${file}`, document.baseURI).href;
+const LONGER = 500;
 
-type Props = { choice: Choice; onChoose: (c: Choice) => void };
+export type Finished = { opened: Opened[]; examples: Example[] };
+type Props = { choice: Choice; onChoose: (c: Choice) => void; onFinished: (f: Finished) => void };
 
-export function Hero({ choice, onChoose }: Props) {
+export function Hero({ choice, onChoose, onFinished }: Props) {
   const { run, t, age, setAge } = usePage();
   const title = worked(run) ? t.title : t.titleTry;
   const reduced = useReducedMotion();
-  const { solve, start, warm } = useSolver();
-  const play = usePlayback(solve, reduced);
-  const [seed, setSeed] = useState(1);
+  const { search: model, start, warm } = useSearch();
+  const { search: blind, start: startBlind } = useSearch();
+  const [replay, setReplay] = useState(0);
+  const [longer, setLonger] = useState<Choice | null>(null);
   const last = run.ages.length - 1;
+  const limit = longer === choice ? LONGER : run.opened;
+  const far = Math.max(...Object.keys(run.blind).map(Number), run.opened);
 
   const all = choice.kind === 'bench' ? run.tasks[choice.index]!.examples : choice.examples;
   const examples = useMemo(() => all.slice(0, SHOWN), [all]);
   const hidden = useMemo(() => all.slice(SHOWN), [all]);
 
-  const go = useCallback(() => {
-    const a = run.ages[age]!;
-    start({ url: weightsUrl(a.file), manifest: run.manifest, examples, k: run.k, seed: seed * 1000 + age });
-  }, [run, age, examples, seed, start]);
+  const go = useCallback(
+    () => start({ model: { url: weightsUrl(run.ages[age]!.file), manifest: run.manifest }, examples, limit }),
+    [run, age, examples, limit, start],
+  );
   useEffect(() => {
     const id = setTimeout(go, 90); // while dragging, only the age you stop at is computed
     return () => clearTimeout(id);
   }, [go]);
+  // Blind search does not depend on the age, so it runs once per task.
+  const goBlind = useCallback(() => startBlind({ model: null, examples, limit: far }), [startBlind, examples, far]);
+  useEffect(goBlind, [goBlind]);
 
-  // Growing up by itself: birth, two stops on the way, the end. Any touch ends it.
-  const stops = useMemo(() => [...new Set([0, Math.round(last * 0.35), Math.round(last * 0.65), last])], [last]);
+  const race = useRace(model, blind, replay, reduced);
+  const found = useMemo(() => (model.state === 'done' ? foundBy(model.opened) : null), [model]);
+  const foundBlind = useMemo(() => (blind.state === 'done' ? foundBy(blind.opened) : null), [blind]);
+  const ends = { model: outcome(found, hidden), blind: outcome(foundBlind, hidden) };
+  const steps = Math.max(3, longest(model), longest(blind));
+
+  useEffect(() => {
+    if (model.state === 'done') onFinished({ opened: model.opened, examples });
+    // `examples` belongs to the request that produced `model`; a new task resets it to loading first.
+  }, [model, examples, onFinished]);
+
+  // Growing up by itself, from birth straight to the end: the contrast is the point. Any touch ends it.
+  const stops = useMemo(() => [...new Set([0, last])], [last]);
   const [auto, setAuto] = useState(!reduced);
   const stop = useCallback(() => setAuto(false), []);
   useEffect(() => {
     if (auto) warm(stops.map((i) => weightsUrl(run.ages[i]!.file)));
   }, [auto, stops, run, warm]);
+  const touched = useRef(false); // a sheet was opened while the page was playing by itself
   const nextStop = stops.find((i) => i > age);
-  const ready = solve.attempts.length > 0;
   useEffect(() => {
-    if (!auto || !ready) return;
+    if (!auto || !race.model.done) return;
     if (nextStop === undefined) {
       setAuto(false);
       return;
     }
-    const id = setTimeout(() => setAge(nextStop), play.finished ? 700 : 2300);
+    const id = setTimeout(() => setAge(nextStop), 900);
     return () => clearTimeout(id);
-  }, [auto, ready, nextStop, play.finished, setAge]);
+  }, [auto, race.model.done, nextStop, setAge]);
 
-  const cur = solve.attempts[play.at];
-  const judged = cur && play.words >= cur.prog.length ? cur : undefined;
+  const over = race.model.done && race.blind.done;
+  const result = over ? raceResult({ outcome: ends.model, opened: model.opened.length }, { outcome: ends.blind, opened: blind.opened.length }) : null;
 
   return (
     <section className="hero" aria-label={title}>
@@ -65,34 +88,89 @@ export function Hero({ choice, onChoose }: Props) {
         <Landscape onTouch={stop} />
       </div>
       <div className="bog">
-        <div className="wide under">
-          <p className="hint">{t.hero.sliderHint}</p>
-          <button
-            className="quiet"
-            onClick={() => {
-              if (!auto) {
-                setAge(0);
-                setSeed((s) => s + 1);
-              }
-              setAuto(!auto);
+        <div className="wide stage">
+          <TaskStrip
+            choice={choice} examples={examples} onTouch={() => { touched.current ||= auto; stop(); }}
+            onChoose={(c) => {
+              // Whoever picks a task during the playback wants to see it solved, not a newborn's attempt.
+              if (touched.current) setAge(last);
+              touched.current = false;
+              onChoose(c);
             }}
-          >
-            {auto ? t.hero.pause : t.hero.play}
-          </button>
+          />
+          <div className="race">
+            <Lane
+              who="model" name={t.race.model} note={ageText(t, run.ages[age]!.spent, age)} search={model} progress={race.model} found={found} end={ends.model}
+              hidden={hidden.length} steps={steps} error={t.race.error} onRetry={go}
+            />
+            <Lane
+              who="blind" name={t.race.blind} search={blind} progress={race.blind} found={foundBlind} end={ends.blind}
+              hidden={hidden.length} steps={steps} error={t.race.blindError} onRetry={goBlind}
+            />
+          </div>
+          <div className="finish">
+            <p className="verdict" aria-live="polite" data-testid="verdict">{result ? t.race.result(result, age === 0) : ''}</p>
+            <p className="acts">
+              {race.model.done && !found && age < last && <button className="act" onClick={() => { stop(); setAge(last); }}>{t.race.older}</button>}
+              {race.model.done && !found && limit < LONGER && age === last && <button className="act" onClick={() => { stop(); setLonger(choice); }}>{t.race.longer(LONGER)}</button>}
+              <button className="quiet" onClick={() => { stop(); setReplay((r) => r + 1); }}>{t.race.again}</button>
+              <button
+                className="quiet"
+                onClick={() => {
+                  touched.current = false;
+                  if (!auto) {
+                    setAge(0);
+                    setReplay((r) => r + 1);
+                  }
+                  setAuto(!auto);
+                }}
+              >
+                {auto ? t.hero.pause : t.hero.play}
+              </button>
+            </p>
+          </div>
+          <Look opened={model.opened} shown={race.model.shown} found={race.model.done ? found : null} examples={examples} onTouch={stop} />
           <StrandLegend />
-        </div>
-        <div className="wide work">
-          <TaskPanel
-            choice={choice} examples={examples} attempt={judged} onTouch={stop}
-            onChoose={(c) => { stop(); onChoose(c); }}
-          />
-          <Answer
-            solve={solve} play={play} examples={examples} hidden={hidden} onRetry={go} onTouch={stop}
-            onAgain={() => { stop(); setSeed((s) => s + 1); }}
-            onOlder={age < last ? () => { stop(); setAge(age + 1); } : null}
-          />
         </div>
       </div>
     </section>
+  );
+}
+
+const longest = (s: Search) => s.opened.reduce((m, o) => Math.max(m, o.prog.length + (o.hit === null ? 0 : 1)), 0);
+
+type LaneProps = {
+  who: 'model' | 'blind'; name: string; note?: string; search: Search; progress: Progress; found: number[] | null; end: Outcome;
+  hidden: number; steps: number; error: string; onRetry: () => void;
+};
+
+function Lane({ who, name, note, search, progress, found, end, hidden, steps, error, onRetry }: LaneProps) {
+  const { t } = usePage();
+  const { shown, done } = progress;
+  const won = done ? found : null;
+  return (
+    <div className={`lane ${who}`}>
+      <header>
+        <h3>{name}<Info what={name}>{t.race.loomInfo}</Info>{note && <small>{note}</small>}</h3>
+        <p className="places"><b data-testid={`count-${who}`}>{t.n(shown)}</b> <span>{t.race.places(shown)}<Info what={t.race.places(shown)}>{t.race.placesInfo}</Info></span></p>
+      </header>
+      {search.state === 'error' ? (
+        <div className="broken" role="alert"><p>{error}</p><button className="act" onClick={onRetry}>{t.retry}</button></div>
+      ) : (
+        <>
+          <Loom who={who} opened={search.opened} shown={shown} found={won} steps={steps} height={228} label={t.race.loom(name, shown, won && won.map((w) => WORDS[w]).join(' '))} />
+          <div className="ending" data-testid={`end-${who}`}>
+            {won ? (
+              <>
+                <p className="program">{won.map((w, i) => <code key={i}>{WORDS[w]}</code>)}</p>
+                <p className={end === 'fluke' ? 'fluke' : undefined}>{end === 'right' ? t.race.right(hidden) : end === 'fluke' ? t.race.fluke : t.race.fits}</p>
+              </>
+            ) : (
+              <p>{done ? t.race.none(shown) : shown ? t.race.searching : who === 'model' ? t.race.loading : t.race.waiting}</p>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -1,50 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import fixtures from './fixtures.json';
-import { WORDS, parse, run, show, trace, type Value } from './lang';
-import { END, N_OUT, encodeTask, INVENT } from './tokens';
-import { Model, type Manifest } from './model';
-import { rng } from './rng';
-import { attempts, judge, type Example } from './solve';
-import { sift } from './gate';
+import raw from './fixtures.json';
+import { features } from './features';
+import { judge, type Example } from './judge';
+import { WORDS, parse, run, trace, type Value } from './lang';
+import { Policy, softmax, type Manifest } from './policy';
+import { foundBy, search } from './search';
 
+type Fixtures = {
+  words: string[]; vm: [string, number[], Value | null][];
+  tasks: { examples: Example[]; source: number[]; prog: number[] | null; opened: number }[];
+  model: { manifest: Manifest; hex: string };
+  rows: { kind: number[][]; vals: number[][][]; word: number[]; left: number[] }[];
+};
+const fixtures = raw as unknown as Fixtures;
 const hex = (s: string) => Uint8Array.from(s.match(/../g)!, (b) => parseInt(b, 16)).buffer;
-const model = () => new Model(fixtures.model.manifest as Manifest, hex(fixtures.model.hex));
+const policy = () => new Policy(fixtures.model.manifest, hex(fixtures.model.hex));
 
 describe('interpreter', () => {
   it('knows the same words in the same order as Python', () => {
     expect([...WORDS]).toEqual(fixtures.words);
   });
-
   it('agrees with Python on every reference program', () => {
-    const cases = fixtures.vm as [string, number[], Value | null][];
-    expect(cases.length).toBeGreaterThan(500);
-    const wrong = cases.filter(([p, xs, y]) => JSON.stringify(run(parse(p), xs)) !== JSON.stringify(y));
+    expect(fixtures.vm.length).toBeGreaterThan(500);
+    const wrong = fixtures.vm.filter(([p, xs, y]) => JSON.stringify(run(parse(p), xs)) !== JSON.stringify(y));
     expect(wrong).toEqual([]);
   });
-
   it('divides like Python: floor, and the remainder takes the sign of the divisor', () => {
     expect(run(parse('2 /'), [-3, 3])).toEqual([-2, 1]);
     expect(run(parse('0 3 - %'), [4, -4])).toEqual([-2, -1]);
   });
-
   it('never returns negative zero', () => {
     expect(Object.is((run(parse('0 *'), [-3, 3]) as number[])[0], 0)).toBe(true);
   });
-
   it('rejects unfinished stacks, large values and long lists', () => {
     expect(run(parse('dup'), [1, 2])).toBeNull();
     expect(run(parse('10 * sum'), [9, 9])).toBeNull();
     expect(run(parse('dup join'), [1, 2, 3, 4, 5])).toBeNull();
     expect(run(parse('dup dup dup dup dup dup'), [1, 2])).toBeNull();
   });
-
   it('traces the stack after every word and stops at the failing one', () => {
-    expect(trace(parse('dup sum swap len /'), [3, 1, 2])).toEqual([
-      { word: 'dup', stack: [[3, 1, 2], [3, 1, 2]] },
-      { word: 'sum', stack: [[3, 1, 2], 6] },
-      { word: 'swap', stack: [6, [3, 1, 2]] },
-      { word: 'len', stack: [6, 3] },
-      { word: '/', stack: [2] },
+    expect(trace(parse('dup sum swap'), [3, 1, 2])).toEqual([
+      { word: 'dup', stack: [[3, 1, 2], [3, 1, 2]] }, { word: 'sum', stack: [[3, 1, 2], 6] }, { word: 'swap', stack: [6, [3, 1, 2]] },
     ]);
     const bad = trace(parse('sum rev len'), [1, 2]);
     expect(bad).toHaveLength(2);
@@ -52,81 +48,78 @@ describe('interpreter', () => {
   });
 });
 
-describe('model', () => {
-  const task = fixtures.task.x.map((x, i) => [x, fixtures.task.y[i]!] as Example);
-
-  it('builds the same prompt', () => {
-    expect(encodeTask(task)).toEqual(fixtures.cases[0]!.prompt);
-    expect([INVENT]).toEqual(fixtures.cases[1]!.prompt);
-  });
-
-  it('matches PyTorch logits to 1e-2', () => {
-    const m = model();
-    for (const c of fixtures.cases) {
-      const got = m.prefill(c.prompt);
-      expect(got).toHaveLength(N_OUT);
-      c.logits.forEach((v, i) => expect(Math.abs(got[i]! - v)).toBeLessThan(1e-2));
-    }
-  });
-
-  it('writes the same greedy programs', () => {
-    const m = model();
-    for (const c of fixtures.cases) {
-      const [a] = [...m.sample(c.prompt, 1, null)];
-      expect(a!.prog).toEqual(c.greedy);
-    }
-  });
-
-  it('decodes with the cache exactly as if the words had been part of the prompt', () => {
-    const m = model();
-    const [a] = [...m.sample(fixtures.cases[0]!.prompt, 1, rng(3))];
-    const again = [...m.sample(fixtures.cases[0]!.prompt, 3, rng(3))];
-    expect(again[0]!.prog).toEqual(a!.prog); // earlier attempts must not leak into later ones
-    expect([...m.sample(fixtures.cases[0]!.prompt, 3, rng(3))]).toEqual(again);
-  });
-
-  it('returns a distribution per written word and never starts with END', () => {
-    for (const a of model().sample([INVENT], 20, rng(1))) {
-      expect(a.prog.length).toBeGreaterThan(0);
-      expect(a.prog.length).toBeLessThanOrEqual(10);
-      expect(a.probs.length).toBe(a.prog.length + (a.prog.length < 10 ? 1 : 0));
-      expect(a.probs[0]![END]).toBe(0);
-      for (const p of a.probs) expect(p.reduce((s, v) => s + v, 0)).toBeCloseTo(1, 4);
-    }
-  });
-
-  it('rejects a weight file that is shorter than its manifest says', () => {
-    expect(() => new Model(fixtures.model.manifest as Manifest, new ArrayBuffer(16))).toThrow();
-  });
-});
-
-describe('solving', () => {
-  const sorted: Example[] = [[[3, 1, 2], [1, 2, 3]], [[5, 4], [4, 5]]];
-
-  it('judges against the shown examples', () => {
-    expect(judge(parse('sort'), sorted)).toEqual({ outs: [[1, 2, 3], [4, 5]], ok: [true, true], fits: true });
-    expect(judge(parse('rev'), sorted).ok).toEqual([false, true]);
-    expect(judge(parse('sum rev'), sorted).outs).toEqual([null, null]);
-  });
-
+describe('judge', () => {
   it('does not take a number for a list with one element', () => {
     expect(judge(parse('sum'), [[[1, 2], [3]]]).fits).toBe(false);
-  });
-
-  it('stops at the first attempt that fits', () => {
-    const fake = {
-      *sample() {
-        for (const p of ['rev', 'sort', 'uniq']) yield { prog: parse(p), probs: [] };
-      },
-    };
-    expect([...attempts(fake, sorted, 32, rng(1))].map((a) => show(a.prog))).toEqual(['rev', 'sort']);
+    expect(judge(parse('sum'), [[[1, 2], 3]]).fits).toBe(true);
   });
 });
 
-describe('gate', () => {
-  it('sorts inventions by what they do', () => {
-    const tasks: Example[][] = [[[[3, 1], 4], [[2, 2], 4], [[5, 1, 1], 7]]];
-    const progs = ['sum rev', 'drop 1', 'rev rev', 'sum', 'sum 1 +', '1 swap sum +'].map(parse);
-    expect(sift(progs, tasks)).toEqual(['crash', 'constant', 'same', 'exam', 'task', 'known']);
+describe('features', () => {
+  it('match state.c on every state along the reference programs', () => {
+    // The rows are the states before each word of each task's source program, in order.
+    const got = fixtures.tasks.flatMap(({ examples, source }) =>
+      source.map((_, t) =>
+        features(examples.map(([x]) => (t ? trace(source, x)[t - 1]!.stack! : [x])), examples.map(([, y]) => y))));
+    fixtures.rows.forEach((r, i) => {
+      expect([...got[i]!.kind]).toEqual(r.kind.flat());
+      expect([...got[i]!.vals]).toEqual(r.vals.flat(2));
+    });
+  });
+  it('show the top four entries first and cut large numbers', () => {
+    const f = features(Array.from({ length: 4 }, () => [[1], 2, 3, 4, 500]), [0, 0, 0, 0]);
+    expect([...f.kind.slice(0, 5)]).toEqual([1, 1, 1, 1, 1]);
+    expect(f.vals[0]).toBe(200);
+  });
+});
+
+describe('policy', () => {
+  it('matches PyTorch logits to 1e-2', () => {
+    const p = policy();
+    for (const r of fixtures.rows) {
+      const got = p.read({ kind: Uint8Array.from(r.kind.flat()), vals: Uint8Array.from(r.vals.flat(2)) });
+      expect(got.word).toHaveLength(r.word.length);
+      r.word.forEach((v, i) => expect(Math.abs(got.word[i]! - v)).toBeLessThan(1e-2));
+      r.left.forEach((v, i) => expect(Math.abs(got.left[i]! - v)).toBeLessThan(1e-2));
+    }
+  });
+  it('rejects a weight file that does not fit its manifest', () => {
+    expect(() => new Policy(fixtures.model.manifest, new ArrayBuffer(16))).toThrow();
+    const m = structuredClone(fixtures.model.manifest);
+    m.config.ff += 1;
+    expect(() => new Policy(m, hex(fixtures.model.hex))).toThrow(/manifest/);
+  });
+  it('turns logits into a distribution', () => {
+    expect(softmax([1000, 1000])).toEqual([0.5, 0.5]);
+  });
+});
+
+describe('search', () => {
+  it('finds the same programs after exactly as many opened states as Python', () => {
+    const p = policy();
+    expect(fixtures.tasks).toHaveLength(20);
+    const got = fixtures.tasks.map((t) => {
+      const o = [...search(p, t.examples, 40)];
+      return { prog: foundBy(o), opened: o.length };
+    });
+    expect(got).toEqual(fixtures.tasks.map(({ prog, opened }) => ({ prog, opened })));
+  });
+
+  const second: Example[] = [[[3, 1, 2], 1], [[5, 4], 4], [[7, 9, 1], 9], [[2, 8, 8, 1], 8]];
+  it('searches blind in order of length, never opening a state twice', () => {
+    const o = [...search(null, second, 500)];
+    expect(foundBy(o)!.map((w) => WORDS[w])).toEqual(['1', 'at']);
+    o.forEach((x, i) => i && expect(x.prog.length).toBeGreaterThanOrEqual(o[i - 1]!.prog.length));
+    const keys = o.slice(1).map((x) => JSON.stringify(x.stacks));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(o.every((x) => x.probs === null)).toBe(true);
+  });
+  it('stops at the limit and streams what it saw', () => {
+    const o = [...search(policy(), [[[1, 2], 77], [[3, 4], -55], [[1, 1], 31], [[9, 2], 12]], 12)];
+    expect(o).toHaveLength(12);
+    expect(foundBy(o)).toBeNull();
+    expect(o[0]!.stacks).toEqual([[[1, 2]], [[3, 4]], [[1, 1]], [[9, 2]]]);
+    expect(o[0]!.probs!.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+    expect(o[0]!.fresh.length).toBeGreaterThan(5);
   });
 });

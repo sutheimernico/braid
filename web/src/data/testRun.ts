@@ -1,30 +1,35 @@
 /** A tiny made-up run for tests only. Nothing here reaches public/data. */
-import type { Manifest } from '../engine/model';
-import type { Example } from '../engine/solve';
-import type { Age, LogPoint, Run } from './types';
+import type { Example } from '../engine/judge';
+import type { Manifest } from '../engine/policy';
+import type { Age, LogPoint, Run, TaskResult } from './types';
 
 export function testRun(): Run {
   const inputs = Array.from({ length: 20 }, (_, i) => [i % 7, 3, 1]);
   const total = (x: number[]) => x.reduce((a, b) => a + b, 0);
-  const age = (i: number, tries: number[], solved: number): Age => ({
-    file: `models/age0${i}.bin`, bytes: 1, it: i, compute: i * 50, seconds: i * 60, cap: 2 + i, pass1: 0, solved, tries,
-    answers: ['sum', 'sort rev 2 take'].map((a, k) => (tries[k] ? a : null)),
-    inventions: ['sum rev', '1 +', 'rev rev', 'sum'],
+  const no: TaskResult = [0, 0, 50, null];
+  const age = (i: number, solved: number, tasks: TaskResult[]): Age => ({
+    file: `models/age0${i}.bin`, bytes: 1, spent: i * 60, known: i * 100, solved, tasks,
   });
-  const log = (compute: number, rate: number, invalid: number): LogPoint => ({
-    it: compute, compute, known: compute, known_len: 2, programs_run: 1, cap: 2, invalid, trivial: 0, new_invented: 10,
-    new_hindsight: 0, rate, any: rate, loss: 1,
+  const log = (spent: number, rate: number, shorter: number): LogPoint => ({
+    spent, round: spent, known: spent * 10, shortened: spent, mean_len: 3, fresh: 10, invented: 0, shorter, rate, loss: 1,
   });
-  const ages = [age(0, [0, 0], 0), age(1, [1, 3], 0.25), age(2, [1, 1], 0.5)];
-  const points = [log(0, 0, 1), log(100, 0.4, 0.1)];
+  const ages = [
+    age(0, 0, [no, no]),
+    age(1, 0.25, [[1, 1, 1, 'sum'], no]),
+    age(2, 0.5, [[1, 1, 1, 'sum'], [1, 1, 3, 'sort rev']]),
+  ];
   return {
-    note: 'TEST', params: 1234, k: 32, seed: 0, manifest: {} as Manifest, ages, log: points,
-    arms: { selfplay: [{ seed: 0, curve: ages, log: points, near: [], solved_clean: 0.5 }] },
+    note: 'TEST', params: 1234, minutes: 2, opened: 50, words: 41, manifest: {} as Manifest, ages,
+    log: [log(0, 0, 1), log(120, 0.4, 0.1)],
+    arms: { braid: [{ seed: 0, curve: ages.map((a) => [a.spent, a.solved]), budgets: {} }] },
+    shortcuts: [
+      { spent: 30, before: 'rev rev sum', after: 'sum' },
+      { spent: 10, before: 'sort head', after: 'min' },
+    ],
     tasks: [
       { name: 'sum of the list', examples: inputs.map((x) => [x, total(x)] as Example) },
       { name: 'sort descending', examples: inputs.map((x) => [x, [...x].sort((a, b) => b - a)] as Example) },
     ],
-    baselines: { budget: 1000, blind: { '32': 0.01 }, blind_short: { '32': 0.02 }, brute: [{ task: 'a', prog: [28], tried: 4, right: true }, { task: 'b', prog: null, tried: 9, right: false }] },
-    dreams: null,
+    blind: { '50': { solved: 0.1, tasks: [1, 0] }, '500': { solved: 0.4, tasks: [1, 1] }, '5000': { solved: 0.7, tasks: [1, 1] } },
   };
 }

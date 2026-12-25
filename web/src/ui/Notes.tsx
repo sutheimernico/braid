@@ -1,20 +1,21 @@
-import { usePage } from './context';
+import { OWN } from '../data/derive';
+import { ageText, usePage } from './context';
 
 export const CODE_URL = 'https://github.com/sutheimernico/braid';
 const PAPERS = [
-  ['Self-Play Pretraining with Zero Data', '2609.30063'],
-  ['Absolute Zero', '2505.03335'],
-  ['Survive or Collapse', '2605.22217'],
-  ['Vocabulary Dropout', '2604.03472'],
-  ['CodeIt', '2402.04858'],
+  ['Mastering Chess and Shogi by Self-Play with a General Reinforcement Learning Algorithm', '1712.01815'],
+  ['Thinking Fast and Slow with Deep Learning and Tree Search', '1705.08439'],
+  ['Single-Agent Policy Tree Search With Guarantees', '1811.10928'],
+  ['Hindsight Experience Replay', '1707.01495'],
+  ['Write, Execute, Assess: Program Synthesis with a REPL', '1906.04604'],
 ] as const;
 
 export function Notes() {
   const { t, run } = usePage();
-  const shown = Object.values(run.arms)[0]!.find((r) => r.seed === run.seed);
+  const mine = run.arms[OWN] ?? [];
   const items = t.notes.items({
-    near: shown?.near.length ?? 0, clean: shown?.solved_clean ?? 0,
-    params: run.params.toLocaleString(t.locale), k: run.k, hero: run.seed, seeds: Object.values(run.arms)[0]!.length,
+    params: t.n(run.params), layers: run.manifest.config?.layers ?? 0, dim: run.manifest.config?.dim ?? 0,
+    minutes: ageText(t, run.minutes * 60, 1), runs: mine.length, opened: run.opened,
   });
   return (
     <footer className="notes">

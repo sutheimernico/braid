@@ -1,28 +1,39 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { testRun } from '../data/testRun';
-import type { Dreams } from '../data/types';
-import { parse } from '../engine/lang';
-import { attempts } from '../engine/solve';
-import { rng } from '../engine/rng';
+import { WORDS, parse } from '../engine/lang';
+import { search, type Opened } from '../engine/search';
 import type { Request } from '../engine/worker';
 import { PHASES, frames, smooth, swing } from './braid';
+import { placesAt } from './useRace';
 
-/** Stands in for the worker: a scripted "model" whose programs depend on the checkpoint. */
+/** Stands in for the worker. Blind search is the real one; the "model" opens the states of a script. */
 let script: Record<string, string[]>;
 let broken = false;
+let asked: Request[];
+const scripted = (progs: string[], q: Request): Opened[] => {
+  const last = parse(progs[progs.length - 1]!);
+  const solved = progs[progs.length - 1] !== '';
+  const at = (prog: number[], hit: number | null): Opened => {
+    const probs = WORDS.map((_, i) => (i === (hit ?? 0) ? 0.6 : 0.01));
+    return { prog, stacks: q.examples.map(([x]) => [x]), probs, fresh: [28, 30, 33], hit };
+  };
+  const wrong = progs.slice(0, -1).map((p) => at(parse(p), null));
+  const path = solved ? last.map((w, i) => at(last.slice(0, i), i === last.length - 1 ? w : null)) : [];
+  return [...path.slice(0, 1), ...wrong, ...path.slice(1)];
+};
 class FakeWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   postMessage(q: Request | { warm: string[] }) {
     if ('warm' in q) return;
+    asked.push(q);
     const send = (m: object) => this.onmessage?.({ data: { id: q.id, ...m } });
     queueMicrotask(() => {
-      if (broken) return send({ type: 'error', message: 'HTTP 404' });
+      if (q.model && broken) return send({ type: 'error', message: 'HTTP 404' });
       send({ type: 'ready' });
-      const progs = script[q.url.match(/age\d+/)![0]]!;
-      const model = { *sample() { for (let i = 0; i < q.k; i++) yield { prog: parse(progs[i % progs.length]!), probs: Array.from({ length: 11 }, () => Array(42).fill(1 / 42) as number[]) }; } };
-      for (const attempt of attempts(model, q.examples, q.k, rng(1))) send({ type: 'attempt', attempt });
+      const opened = q.model ? scripted(script[q.model.url.match(/age\d+/)![0]]!, q) : [...search(null, q.examples, 300)];
+      send({ type: 'opened', opened });
       send({ type: 'done' });
     });
   }
@@ -34,8 +45,9 @@ let run = testRun();
 beforeEach(() => {
   reduced = true;
   broken = false;
+  asked = [];
   run = testRun();
-  script = { age00: ['rev', '1 +'], age01: ['sum rev'], age02: ['rev', 'sort rev'] };
+  script = { age00: ['', '1', '2', ''], age01: ['max', 'min', 'sort rev'], age02: ['sort rev'] };
   localStorage.clear();
   vi.stubGlobal('Worker', FakeWorker);
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
@@ -61,80 +73,163 @@ const open = async () => {
   render(<App />);
   await pass(400);
 };
-const program = () => screen.getByTestId('program').textContent;
-const setAge = (v: number) => fireEvent.change(screen.getAllByRole('slider')[0]!, { target: { value: String(v) } });
+const text = (id: string) => screen.getByTestId(id).textContent!;
+const count = (who: 'model' | 'blind') => Number(text(`count-${who}`).replace(/\D/g, ''));
+const slider = () => screen.getAllByRole('slider')[0] as HTMLInputElement;
+const setAge = (v: number) => fireEvent.change(slider(), { target: { value: String(v) } });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
-describe('page', () => {
-  it('answers differently at different ages', async () => {
+describe('race', () => {
+  it('shows who needed less work, and the answer changes with age', async () => {
     await open();
-    expect(program()).toBe('sortrev');
-    expect(screen.getByText('Passt auf alle vier Beispiele.')).toBeTruthy();
-    expect(screen.getByText(/auch bei den 16 Beispielen/)).toBeTruthy();
+    expect(text('end-model')).toContain('sortrev');
+    expect(text('end-model')).toContain('auch bei 16 Beispielen');
+    const [m, b] = [count('model'), count('blind')];
+    expect(m).toBe(2);
+    expect(b).toBeGreaterThan(5);
+    expect(text('verdict')).toContain(`Das Modell kommt mit 2 Stellen aus. Stures Durchprobieren braucht ${b}`);
+    setAge(1);
+    await pass(400);
+    expect(count('model')).toBe(4);
+    expect(count('blind')).toBe(b);
     setAge(0);
     await pass(400);
-    expect(screen.getByText('32 Versuche, keiner passt.')).toBeTruthy();
-    expect(screen.getByTestId('history').children).toHaveLength(32);
+    expect(text('end-model')).toContain('nichts gefunden');
+    expect(text('verdict')).toContain('Stures Durchprobieren findet sie');
   });
 
-  it('grows up by itself, word by word, until somebody takes over', async () => {
+  it('runs both sides on one clock, place by place, until each is done', async () => {
     reduced = false;
     await open();
-    const slider = () => (screen.getAllByRole('slider')[0] as HTMLInputElement).value;
-    expect(slider()).toBe('0');
-    await pass(150);
-    const early = program()!.length;
-    expect(early).toBeGreaterThan(0);
-    await pass(12_000, 100);
-    expect(slider()).toBe('2');
-    fireEvent.click(screen.getByText('Von Geburt an abspielen'));
-    await pass(300);
-    expect(slider()).toBe('0');
+    await pass(1200);
     fireEvent.click(screen.getByText('Anhalten'));
-    await pass(5000, 100);
-    expect(slider()).toBe('0');
+    setAge(2);
+    await pass(300);
+    expect(count('model')).toBe(count('blind'));
+    expect(text('verdict')).toBe('');
+    await pass(1200);
+    expect(count('model')).toBe(2);
+    const mid = count('blind');
+    expect(mid).toBeGreaterThan(2);
+    expect(text('end-blind')).toContain('sucht');
+    await pass(5000);
+    expect(count('blind')).toBeGreaterThan(mid);
+    expect(text('verdict')).toContain('Das Modell kommt mit 2');
+    click('Rennen wiederholen');
+    await pass(60);
+    expect(count('blind')).toBeLessThan(3);
   }, 30_000);
 
-  it('steps through the program and shows the stack changing', async () => {
+  it('grows up by itself until somebody takes over', async () => {
+    reduced = false;
     await open();
-    fireEvent.click(screen.getByText('Schritt für Schritt'));
-    const stack = () => screen.getByTestId('stack').textContent;
-    expect(stack()).toBe('[0 3 1]');
-    fireEvent.click(screen.getByText('Nächstes Wort'));
-    expect(stack()).toBe('[0 1 3]');
-    fireEvent.keyDown(screen.getByTestId('stack'), { key: 'ArrowRight' });
-    expect(stack()).toBe('[3 1 0]');
-    expect(screen.getByText(/Das ist das Ergebnis/)).toBeTruthy();
-    fireEvent.click(screen.getByText('Schritt zurück'));
-    expect(stack()).toBe('[0 1 3]');
+    expect(slider().value).toBe('0');
+    await pass(9000, 50);
+    expect(slider().value).toBe('2');
+    click('Von Geburt an abspielen');
+    await pass(200);
+    expect(slider().value).toBe('0');
+    click('Anhalten');
+    await pass(5000, 50);
+    expect(slider().value).toBe('0');
+  }, 30_000);
+
+  it('does not celebrate a lucky fit', async () => {
+    script.age02 = ['sort rev'];
+    run.tasks[1]!.examples = run.tasks[1]!.examples.map(([x, y], i) => [x, i < 4 ? y : 0]);
+    await open();
+    expect(text('end-model')).toContain('Zufallstreffer');
+    expect(text('verdict')).toContain('Beide finden keine richtige Lösung');
   });
 
-  it('refuses invalid examples and solves valid ones', async () => {
+  it('lets the finished model search longer when it found nothing', async () => {
+    script.age02 = ['', '1', ''];
+    await open();
+    expect(asked.filter((q) => q.model).pop()!.limit).toBe(50);
+    script.age02 = ['1', 'sort rev'];
+    click('Modell bis 500 Stellen suchen lassen');
+    await pass(400);
+    expect(asked.filter((q) => q.model).pop()!.limit).toBe(500);
+    expect(text('end-model')).toContain('sortrev');
+  });
+
+  it('speeds up without skipping the start', () => {
+    expect(placesAt(0)).toBe(1);
+    expect(placesAt(1)).toBeLessThan(6);
+    expect(placesAt(7)).toBeGreaterThan(5000);
+  });
+});
+
+describe('what the model sees', () => {
+  it('steps through the solution on the stacks of all examples', async () => {
+    await open();
+    expect(text('stacks')).toMatch(/^\[0 3 1\]\[3 1 0\]/);
+    click('Weiter');
+    expect(text('stacks')).toMatch(/^\[0 1 3\]\[3 1 0\]/);
+    expect(text('where')).toBe('Schritt 1 von 2');
+    fireEvent.keyDown(screen.getByTestId('stacks'), { key: 'ArrowRight' });
+    expect(text('stacks')).toMatch(/^\[3 1 0\]\[3 1 0\]/);
+    expect(screen.getByText(/genau das gewünschte Ergebnis/)).toBeTruthy();
+    click('Zurück');
+    expect(text('stacks')).toMatch(/^\[0 1 3\]/);
+    click('Alle Stellen');
+    expect(text('where')).toBe('Stelle 1 von 2');
+  });
+});
+
+describe('tasks', () => {
+  it('refuses invalid examples and searches for valid ones', async () => {
     script.age02 = ['sum'];
     await open();
-    fireEvent.click(screen.getByText('Eigene Beispiele'));
+    click('Eigene Beispiele');
     const first = screen.getByLabelText('Beispiel 1, Eingabe');
     fireEvent.change(first, { target: { value: '1 zwei' } });
-    fireEvent.click(screen.getByText('Lösen lassen'));
+    click('Suchen lassen');
     expect(screen.getByText(/nur ganze Zahlen/)).toBeTruthy();
-    expect(screen.getByTestId('taskname').textContent).toBe('absteigend sortieren');
-    fireEvent.change(first, { target: { value: '1 2' } });
-    ['3', '7', '5', '6'].forEach((v, i) => fireEvent.change(screen.getByLabelText(`Beispiel ${i + 1}, Ergebnis`), { target: { value: v } }));
+    expect(text('taskname')).toBe('absteigend sortieren');
     ['1 2', '3 4', '1 4', '2 4'].forEach((v, i) => fireEvent.change(screen.getByLabelText(`Beispiel ${i + 1}, Eingabe`), { target: { value: v } }));
-    fireEvent.click(screen.getByText('Lösen lassen'));
+    ['3', '7', '5', '6'].forEach((v, i) => fireEvent.change(screen.getByLabelText(`Beispiel ${i + 1}, Ergebnis`), { target: { value: v } }));
+    click('Suchen lassen');
     await pass(400);
-    expect(screen.getByTestId('taskname').textContent).toBe('Deine Beispiele');
-    expect(program()).toBe('sum');
-    expect(screen.queryByText(/16 Beispielen/)).toBeNull(); // nothing hidden to check against
+    expect(text('taskname')).toBe('Deine Beispiele');
+    expect(asked.pop()!.examples[0]).toEqual([[1, 2], 3]);
+    expect(text('end-model')).toBe('sumPasst auf alle vier Beispiele.'); // nothing hidden to check against
   });
 
-  it('recovers from weights that do not load', async () => {
+  it('shows the trained model when a task is picked while the page plays by itself', async () => {
+    reduced = false;
+    await open();
+    expect(slider().value).toBe('0');
+    click('Andere Aufgabe');
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('Summe der Liste'));
+    await pass(200);
+    expect(slider().value).toBe('2');
+    expect(text('taskname')).toBe('Summe der Liste');
+  });
+
+  it('fills the grid with age and sends a tapped task to the race', async () => {
+    await open();
+    const solved = () => screen.getByTestId('taskgrid').querySelectorAll('[data-solved]').length;
+    expect(solved()).toBe(2);
+    setAge(0);
+    expect(solved()).toBe(0);
+    fireEvent.click(screen.getByLabelText(/^Summe der Liste/));
+    await pass(400);
+    expect(text('taskname')).toBe('Summe der Liste');
+    expect(text('end-blind')).toContain('sum');
+  });
+});
+
+describe('failures', () => {
+  it('recovers from weights that do not load; the blind side runs on', async () => {
     broken = true;
     await open();
-    expect(screen.getAllByText(/Gewichte für dieses Alter/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('alert').textContent).toContain('Gewichte für dieses Alter');
+    expect(count('blind')).toBeGreaterThan(5);
     broken = false;
-    fireEvent.click(screen.getAllByText('Noch mal versuchen')[0]!);
+    click('Noch mal versuchen');
     await pass(400);
-    expect(program()).toBe('sortrev');
+    expect(text('end-model')).toContain('sortrev');
   });
 
   it('recovers from data that does not load', async () => {
@@ -142,43 +237,84 @@ describe('page', () => {
     await open();
     expect(screen.getByRole('alert').textContent).toContain('ließen sich nicht laden');
     vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => run }));
-    fireEvent.click(screen.getByText('Noch mal versuchen'));
+    click('Noch mal versuchen');
     await pass(400);
-    expect(program()).toBe('sortrev');
+    expect(text('end-model')).toContain('sortrev');
+  });
+});
+
+describe('learning', () => {
+  it('shrinks a real program and shows the next find', async () => {
+    reduced = false;
+    await open();
+    const rope = () => screen.getByTestId('rope').getAttribute('aria-label');
+    expect(rope()).toBe('rev rev sum');
+    expect(text('length')).toBe('3 Wörter');
+    await pass(1500);
+    expect(rope()).toBe('sum');
+    expect(text('length')).toBe('1 Wort');
+    click('Langen Weg zeigen');
+    expect(rope()).toBe('rev rev sum');
+    click('Nächster Fund');
+    expect(rope()).toBe('sort head');
+  });
+
+  it('turns the detours of the current search into other questions', async () => {
+    await open();
+    const rows = within(screen.getByTestId('detours')).getAllByRole('listitem').map((l) => l.textContent);
+    expect(rows).toContain('sumist die Antwort auf[0 3 1] → 4');
+    expect(rows).toContain('headist die Antwort auf[0 3 1] → 0');
+    expect(rows.join()).not.toContain('max'); // gives 3 on every example: no question worth asking
+  });
+
+  it('counts what was collected at each age', async () => {
+    await open();
+    expect(text('learnstats')).toContain('200');
+    setAge(0);
+    expect(text('learnstats')).not.toContain('200');
+  });
+});
+
+describe('results', () => {
+  it('claims learning only when the data backs it', async () => {
+    await open();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('versucht');
+    expect(screen.getByText(/einer reicht nicht für ein Ja/)).toBeTruthy();
+    cleanup();
+    run.arms.braid!.push({ ...run.arms.braid![0]!, seed: 1 });
+    await open();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ein Modell bringt sich selbst das Programmieren bei.');
+    expect(screen.getByText(/Alle 2 Läufe liegen darüber/)).toBeTruthy();
+  });
+
+  it('says so when the goal is missed and when runs overlap', async () => {
+    const at = (s: number, seed: number) => ({ seed, curve: [[0, 0], [9, s]] as [number, number][], budgets: {} });
+    run.arms = { braid: [at(0.05, 0), at(0.09, 1)], nosearch: [at(0.06, 0), at(0.2, 1)] };
+    await open();
+    expect(screen.getByText(/Kein Lauf liegt darüber/)).toBeTruthy();
+    expect(screen.getByText(/keine Ersparnis/)).toBeTruthy();
+    expect(screen.getByText(/aber die Läufe überschneiden sich/)).toBeTruthy();
+    expect(screen.queryByText(/Vergleichslauf ohne Suche fehlt/)).toBeNull();
+  });
+
+  it('draws the work chart from budgets once they exist', async () => {
+    await open();
+    expect(screen.getByText(/nur die Messung mit 50 Stellen/)).toBeTruthy();
+    cleanup();
+    run.arms.braid![0]!.budgets = { '50': { solved: 0.5 }, '500': { solved: 0.81 } };
+    await open();
+    expect(screen.queryByText(/nur die Messung mit 50 Stellen/)).toBeNull();
+    fireEvent.click(within(screen.getByTestId('overwork')).getByText('Als Tabelle'));
+    expect(within(screen.getByTestId('overwork')).getByText('81')).toBeTruthy();
   });
 
   it('switches every text to English and remembers it', async () => {
     await open();
-    fireEvent.click(screen.getByText('EN'));
-    expect(screen.getByText('Fits all four examples.')).toBeTruthy();
-    expect(screen.getByTestId('taskname').textContent).toBe('sort descending');
+    click('EN');
+    expect(text('verdict')).toContain('The model gets by with 2 places');
+    expect(text('taskname')).toBe('sort descending');
+    expect(document.body.textContent).not.toMatch(/Durchprobieren|Stellen|Läufe/);
     expect(localStorage.getItem('braid-lang')).toBe('en');
-  });
-
-  it('fills the task grid with age and sends a tapped task to the top', async () => {
-    await open();
-    const solved = () => screen.getByTestId('taskgrid').querySelectorAll('[data-solved]').length;
-    expect(solved()).toBe(2);
-    setAge(0);
-    expect(solved()).toBe(0);
-    fireEvent.click(screen.getByLabelText(/^Summe der Liste/));
-    expect(screen.getByTestId('taskname').textContent).toBe('Summe der Liste');
-  });
-
-  it('shows recorded test-time learning only when it exists', async () => {
-    await open();
-    expect(screen.queryByText('Es lernt noch während der Prüfung')).toBeNull();
-    cleanup();
-    const rounds = (n: number) => Array.from({ length: n }, (_, i) => ({ best: i / 4, prog: `${i} +`, runs: 1 }));
-    run.dreams = { ckpt: '', failed: 1, rows: [
-      { task: 'sort descending', seed: 0, learn: true, right: true, samples: 200, prog: 'sort rev', rounds: rounds(4) },
-      { task: 'sort descending', seed: 0, learn: false, right: false, samples: 300, prog: null, rounds: rounds(5) },
-    ] } satisfies Dreams;
-    await open();
-    expect(screen.getByText('Aufgezeichnet, läuft nicht im Browser')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Runde 5'), { target: { value: '1' } });
-    expect(screen.getByTestId('dream-learn').textContent).toContain('1 +');
-    expect(screen.getByTestId('dream-learn').textContent).not.toContain('Gelöst');
   });
 });
 

@@ -24,9 +24,11 @@ export type Value = number | number[];
 export type Step = { word: Word; stack: Value[] | null };
 
 class Invalid extends Error {}
+// One shared instance: a search hits this thousands of times and nobody reads the stack trace.
+const INVALID = new Invalid();
 
 const need: (cond: boolean) => asserts cond = (cond) => {
-  if (!cond) throw new Invalid();
+  if (!cond) throw INVALID;
 };
 
 const isList = (v: Value): v is number[] => typeof v !== 'number';
@@ -151,20 +153,26 @@ function step(stack: Value[], word: Word): Value[] {
   return s;
 }
 
+/** One word on a stack, or null when it fails. */
+export function attempt(stack: Value[], word: number): Value[] | null {
+  try {
+    return step(stack, WORDS[word]!);
+  } catch (e) {
+    if (e instanceof Invalid) return null;
+    throw e;
+  }
+}
+
 /** The stack after every word. A failing word gets `stack: null` and ends the trace. */
 export function trace(prog: number[], xs: number[]): Step[] {
   const out: Step[] = [];
   let stack: Value[] = [[...xs]];
   for (const i of prog) {
     const word = WORDS[i]!;
-    try {
-      stack = step(stack, word);
-      out.push({ word, stack });
-    } catch (e) {
-      if (!(e instanceof Invalid)) throw e;
-      out.push({ word, stack: null });
-      break;
-    }
+    const next = attempt(stack, i);
+    out.push({ word, stack: next });
+    if (!next) break;
+    stack = next;
   }
   return out;
 }

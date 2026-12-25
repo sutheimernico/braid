@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { openingTask, worked } from './data/derive';
 import type { Run } from './data/types';
 import { PageContext, STRINGS, useReducedMotion, type Ctx } from './ui/context';
-import { Dreams } from './ui/Dreams';
-import { Hero } from './ui/Hero';
+import { Hero, type Finished } from './ui/Hero';
 import { Loop } from './ui/Loop';
 import { CODE_URL, Notes } from './ui/Notes';
-import { Results } from './ui/Results';
+import { Before, Results } from './ui/Results';
 import type { Lang } from './ui/strings';
 import type { Choice } from './ui/TaskPanel';
 
@@ -66,11 +65,23 @@ export function App() {
   );
 }
 
+// The hero redraws on every tick of the race; the sections below must not follow.
+const Below = memo(function Below({ finished, choice, onTask }: { finished: Finished | null; choice: Choice; onTask: (i: number) => void }) {
+  return (
+    <>
+      <Loop finished={finished} choice={choice} />
+      <Results onTask={onTask} />
+      <Before />
+    </>
+  );
+});
+
 function Page({ run, lang }: { run: Run; lang: Lang }) {
   const reduced = useReducedMotion();
   // Without motion nothing grows by itself, so the page opens on the finished model.
   const [age, setAge] = useState(reduced ? run.ages.length - 1 : 0);
   const [choice, setChoice] = useState<Choice>(() => ({ kind: 'bench', index: openingTask(run) }));
+  const [finished, setFinished] = useState<Finished | null>(null);
   const ctx = useMemo<Ctx>(() => ({ run, lang, t: STRINGS[lang], age, setAge }), [run, lang, age]);
   const tryTask = useCallback((index: number) => {
     setChoice({ kind: 'bench', index });
@@ -79,10 +90,8 @@ function Page({ run, lang }: { run: Run; lang: Lang }) {
   return (
     <PageContext.Provider value={ctx}>
       <main>
-        <Hero choice={choice} onChoose={setChoice} />
-        <Loop />
-        <Results onTask={tryTask} />
-        {run.dreams?.failed ? <Dreams data={run.dreams} /> : null}
+        <Hero choice={choice} onChoose={setChoice} onFinished={setFinished} />
+        <Below finished={finished} choice={choice} onTask={tryTask} />
       </main>
       <Notes />
     </PageContext.Provider>

@@ -85,7 +85,7 @@ export function ageText(t: Strings, seconds: number, index: number): string {
 /** The same age as the big braid, as a plain slider for the sections further down. */
 export function AgeSlider() {
   const { run, t, age, setAge } = usePage();
-  const label = ageText(t, run.ages[age]!.seconds, age);
+  const label = ageText(t, run.ages[age]!.spent, age);
   return (
     <label className="ageslider">
       <span>{t.hero.slider}: <b>{label}</b></span>

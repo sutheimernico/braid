@@ -1,41 +1,25 @@
-/** Shape of public/data/run.json, written by scripts/export_web.py. */
-import type { Manifest } from '../engine/model';
-import type { Example } from '../engine/solve';
+/** Shape of public/data/run.json, written by scripts/export_climb.py. */
+import type { Example } from '../engine/judge';
+import type { Manifest } from '../engine/policy';
 
-export type Age = {
-  file: string; bytes: number; it: number; compute: number; seconds: number;
-  /** longest program allowed as a task at this age */
-  cap: number;
-  pass1: number; solved: number;
-  /** per task: number of the attempt that solved it, 0 when unsolved */
-  tries: number[];
-  answers: (string | null)[];
-  inventions: string[];
-};
-export type CurvePoint = { it: number; compute: number; seconds: number; pass1: number; solved: number };
+/** right on the hidden examples, fits the shown ones, states opened, program */
+export type TaskResult = [right: 0 | 1, fits: 0 | 1, opened: number, prog: string | null];
+export type Age = { file: string; bytes: number; spent: number; known: number; solved: number; tasks: TaskResult[] };
 export type LogPoint = {
-  it: number; compute: number; known: number; known_len: number; programs_run: number; cap: number;
-  invalid: number | null; trivial: number | null; new_invented: number | null; new_hindsight: number | null;
-  rate: number | null; any: number | null; loss: number | null;
+  spent: number; round: number; known: number; shortened: number; mean_len: number;
+  fresh: number; invented: number; shorter: number; rate: number; loss: number;
 };
-/** near: tasks a training program happened to answer right without being identical; solved_clean: score without them. */
-export type ArmRun = { seed: number; curve: CurvePoint[]; log: LogPoint[]; near: number[]; solved_clean: number };
+/** Solved share of the last checkpoint for a number of opened states. Empty until measured. */
+export type Budgets = Record<string, { solved: number }>;
+export type ArmRun = { seed: number; curve: [spent: number, solved: number][]; budgets: Budgets };
+export type Shortcut = { spent: number; before: string; after: string };
 export type Task = { name: string; examples: Example[] };
-export type DreamRound = { best: number; prog: string; runs: number };
-export type DreamRow = {
-  task: string; seed: number; learn: boolean; right: boolean; samples: number;
-  prog: string | null; rounds: DreamRound[];
-};
-export type Dreams = { ckpt: string; failed: number; rows: DreamRow[] };
 export type Run = {
-  note: string; params: number; k: number; seed: number; manifest: Manifest;
-  ages: Age[]; arms: Record<string, ArmRun[]>; log: LogPoint[]; tasks: Task[];
-  baselines: {
-    budget: number;
-    brute: { task: string; prog: number[] | null; tried: number; right: boolean }[];
-    blind: Record<string, number>;
-    /** guessing programs of at most 2 words */
-    blind_short: Record<string, number>;
-  };
-  dreams: Dreams | null;
+  note: string; params: number; minutes: number;
+  /** states the evaluation opens per task */
+  opened: number;
+  /** states the evaluation opens at a time; the page always opens one. Older exports lack it and used 8. */
+  width?: number;
+  words: number; manifest: Manifest; ages: Age[]; arms: Record<string, ArmRun[]>; log: LogPoint[];
+  shortcuts: Shortcut[]; tasks: Task[]; blind: Record<string, { solved: number; tasks: (0 | 1)[] }>;
 };
