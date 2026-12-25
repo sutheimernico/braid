@@ -36,7 +36,7 @@ def thin(steps, n=120):
     for part in np.array_split(np.arange(len(steps)), min(n, len(steps))):
         chunk = [steps[i] for i in part]
         row = {k: chunk[-1][k] for k in ("spent", "round", "known", "shortened", "mean_len")}
-        for k in ("fresh", "invented", "shorter", "rate", "loss"):
+        for k in ("fresh", "detours", "shorter", "rate", "loss"):
             vals = [c[k] for c in chunk if c.get(k) is not None]
             row[k] = round(float(np.mean(vals)), 4) if vals else 0
         out.append(row)

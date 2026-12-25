@@ -83,7 +83,7 @@ def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: 
     return [Found(t.prog, t.opened, t.opened * N_WORDS, t) for t in trees]
 
 
-def score(model, bench, opened: int = 100, width: int = 8) -> dict:
+def score(model, bench, opened: int = 100, width: int = 1) -> dict:
     """The first program that fits the shown examples must also be right on the hidden ones."""
     k, rows = S.K, []
     for a in range(0, len(bench.names), 25):

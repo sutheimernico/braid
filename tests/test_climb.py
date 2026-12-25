@@ -93,9 +93,21 @@ def test_climb_learns_and_keeps_only_programs_that_pass_the_shield():
     h = Hyper(propose=256, tasks=8, opened=16, steps=2, batch=64)
     c = Climb(ARMS["braid"], 0, TINY, h)
     first = c.step()
-    c.round = 20  # from here on the model proposes too
-    logs = [c.step() for _ in range(6)]
+    logs = [c.step() for _ in range(8)]
     assert logs[-1]["loss"] < first["loss"]
-    assert sum(r["invented"] for r in logs) > 0
+    assert sum(r.get("detours", 0) for r in logs) > 0
     n = c.mem.n
+    assert not c.shield.right_on(c.mem.progs[:n], c.mem.plen[:n]).any()  # nothing from the exam
     assert n > 100 and all(c.shield.check(c.mem.progs[:n], c.mem.plen[:n]))
+
+
+def test_a_saved_run_continues_exactly(tmp_path):
+    c = Climb(ARMS["braid"], 0, TINY, Hyper(propose=256, tasks=8, opened=16, steps=2, batch=64))
+    for _ in range(3):
+        c.step()
+    torch.save(c, tmp_path / "state.pt")
+    twin = torch.load(tmp_path / "state.pt", weights_only=False)
+    a, b = [c.step() for _ in range(3)], [twin.step() for _ in range(3)]
+    assert a == b
+    pairs = zip(c.model.parameters(), twin.model.parameters(), strict=True)
+    assert all(torch.equal(p, q) for p, q in pairs)

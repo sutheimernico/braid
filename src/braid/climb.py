@@ -1,6 +1,6 @@
 """Search teaches the policy, the policy guides the search.
 
-One round: propose programs -> shield -> solve known tasks by search -> keep the shortest program
+One round: random programs -> shield -> solve known tasks by search -> keep the shortest program
 per behaviour -> learn the next word from every state on the way. The search pays twice: it finds
 shorter programs for known tasks, and every detour that leaves one value is the answer to another
 question, so it becomes a new task with its solution. Nothing else supervises the model.
@@ -20,7 +20,7 @@ from . import bench
 from . import state as S
 from .evaluate import Bench
 from .gate import Gate, pack, random_inputs
-from .lang import MAX_PROG, N_WORDS
+from .lang import MAX_PROG
 from .muon import Muon
 from .policy import Policy, PolicyConfig
 from .search import solve_many
@@ -32,10 +32,9 @@ BLOCK = 2  # benchmark tasks of up to this many words are building blocks
 @dataclass(frozen=True)
 class Arm:
     search: bool = True  # learn from the search: shorter programs and detours
-    invent: float = 0.5  # share of proposals written by the model, the rest is random
 
 
-ARMS = {"braid": Arm(), "noinvent": Arm(invent=0.0), "nosearch": Arm(search=False, invent=0.0)}
+ARMS = {"braid": Arm(), "nosearch": Arm(search=False)}
 
 
 @dataclass(frozen=True)
@@ -45,13 +44,12 @@ class Hyper:
     tasks: int = 48  # tasks searched per round
     opened: int = 32  # states opened per task
     detours: int = 1024  # detours turned into tasks per search round
-    steps: int = 6
-    batch: int = 256  # states per gradient step
+    steps: int = 3
+    batch: int = 512  # states per gradient step
     muon_lr: float = 2e-2
     lr: float = 3e-3
-    blank: float = 0.15  # share of rows without a goal: the inventor's training
     warmup: int = 50
-    max_known: int = 1_000_000
+    max_known: int = 600_000
 
 
 def key(fp: bytes) -> bytes:
@@ -150,57 +148,19 @@ class Climb:
                               lr=self.h.lr, betas=(0.9, 0.98), weight_decay=0.0),
         ]  # fmt: skip
         self.shield, self.mem = Shield(), Memory(self.h.max_known)
+        self.asked: set[tuple[int, ...]] = set()  # short detours already looked at
         self.round, self.updates, self.decay = 0, 0, 1.0
         self.looks = 0  # states through the network: 1 per state read, 3 per state learned
 
     def inputs(self, n: int):
         return random_inputs(self.rng, (n, S.K))
 
-    @torch.inference_mode()
-    def invent(self, n: int):
-        """The policy without a goal writes programs; the interpreter only offers words that run."""
-        x, xn = self.inputs(n)
-        want = self.rng.integers(1, self.h.longest + 1, n)
-        progs = np.zeros((n, MAX_PROG), np.int8)
-        states, alive = S.start(x, xn), np.arange(n)
-        y, yn = np.zeros((n, S.K, 8), np.int16), np.zeros((n, S.K), np.int8)
-        for t in range(self.h.longest):
-            alive = alive[want[alive] > t]
-            if not len(alive):
-                break
-            kind, vals = S.features(states[alive], y[alive], yn[alive])
-            kind[:, :, -1], vals[:, :, -1] = 0, 0
-            logits = self.model(torch.from_numpy(kind), torch.from_numpy(vals))[0].numpy()
-            self.looks += len(alive)
-            out, parent, op, _, _ = S.expand(states[alive], y[0], yn[0])
-            left = want[alive][parent] - t - 1
-            ok = S.depth(out) - 1 <= left  # must still shrink to one value
-            g = np.full(logits.shape, -np.inf)
-            g[parent[ok], op[ok]] = (logits + self.rng.gumbel(size=logits.shape))[
-                parent[ok], op[ok]
-            ]
-            pick = g.argmax(1)
-            has = np.isfinite(g.max(1))
-            row = np.full((len(alive), N_WORDS), -1)
-            row[parent, op] = np.arange(len(op))
-            progs[alive[has], t] = pick[has]
-            states[alive[has]] = out[row[np.flatnonzero(has), pick[has]]]
-            want[alive[~has]] = 0
-            alive = alive[has]
-        keep = want > 0
-        return progs[keep], want[keep].astype(np.int8)
-
-    def propose(self):
-        n = int(self.h.propose * self.arm.invent) if self.round >= 20 else 0
-        x, xn = self.inputs(self.h.propose - n)
-        plen = self.rng.integers(1, self.h.longest + 1, len(x)).astype(np.int8)
+    def propose(self) -> int:
+        """Uniformly random programs: the only seed the loop gets."""
+        plen = self.rng.integers(1, self.h.longest + 1, self.h.propose).astype(np.int8)
+        x, xn = self.inputs(len(plen))
         progs, ok = S.random_programs(int(self.rng.integers(1 << 62)), x, xn, plen)
-        progs, plen = progs[ok], plen[ok]
-        fresh = self.admit(progs, plen)
-        made = 0
-        if n:
-            made = self.admit(*self.invent(n))
-        return fresh, made
+        return self.admit(progs[ok], plen[ok])
 
     def admit(self, progs, plen) -> int:
         if not len(progs):
@@ -233,13 +193,17 @@ class Climb:
             self.admit(*pack([f.prog for f in found if f.prog]))
         new = 0
         if self.arm.search and self.h.detours:
-            paths = [p for f in found for p in f.tree.detours()]
-            pick = self.rng.permutation(len(paths))[: self.h.detours]
-            new = self.admit(*pack([paths[i] for i in pick])) if len(pick) else 0
+            # sorted: a set's order must not decide what a run learns
+            paths = sorted({p for f in found for p in f.tree.detours()} - self.asked)
+            order = self.rng.permutation(len(paths)).tolist()
+            order = sorted(order, key=lambda i: -len(paths[i]))[: self.h.detours]
+            new = self.admit(*pack([paths[i] for i in order])) if order else 0
+            self.asked.update(paths[i] for i in order if len(paths[i]) <= 3)
         plen = self.mem.plen[rows]
-        return dict(rate=float(hit.mean()), shorter=self.mem.shortened - before, best=self.mem.best, detours=new,
-                    by_len=[round(float(hit[plen == n].mean()), 2) if (plen == n).any() else None
-                            for n in range(1, 8)])  # fmt: skip
+        by_len = [round(float(hit[plen == n].mean()), 2) if (plen == n).any() else None
+                  for n in range(1, 8)]  # fmt: skip
+        return dict(rate=float(hit.mean()), shorter=self.mem.shortened - before, detours=new,
+                    best=self.mem.best, by_len=by_len)  # fmt: skip
 
     def learn(self) -> float:
         h, total = self.h, 0.0
@@ -250,12 +214,9 @@ class Climb:
         steps = min(h.steps, len(word) // h.batch)
         for s in range(steps):
             i = order[s * h.batch : (s + 1) * h.batch]
-            k, v = kind[i], vals[i]
-            b = int(h.blank * h.batch)
-            k[:b, :, -1], v[:b, :, -1] = 0, 0  # the inventor's rows never see the goal
-            w, rest = self.model(torch.from_numpy(k), torch.from_numpy(v))
+            w, rest = self.model(torch.from_numpy(kind[i]), torch.from_numpy(vals[i]))
             loss = F.cross_entropy(w, torch.from_numpy(word[i]).long())
-            aux = F.cross_entropy(rest[b:], torch.from_numpy(left[i[b:]]).long() - 1)
+            aux = F.cross_entropy(rest, torch.from_numpy(left[i]).long() - 1)
             (loss + 0.2 * aux).backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
             f = min(1.0, (self.updates + 1) / h.warmup) * self.decay
@@ -270,8 +231,7 @@ class Climb:
         return total / max(1, steps)
 
     def step(self) -> dict:
-        fresh, made = self.propose()
-        log = dict(round=self.round, fresh=fresh, invented=made)
+        log = dict(round=self.round, fresh=self.propose())
         if self.round % 2 == 0:
             log |= self.search()
         log["loss"] = self.learn()

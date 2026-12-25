@@ -17,7 +17,7 @@ N_KIND, N_VAL = 19, 202
 @dataclass(frozen=True)
 class PolicyConfig:
     dim: int = 128
-    layers: int = 1
+    layers: int = 2
     heads: int = 4
     ff: int = 256
     val: int = 16

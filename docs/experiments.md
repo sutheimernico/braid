@@ -125,3 +125,37 @@ of its budget on the same 1,200 or so tasks, while 56 of the 100 benchmark tasks
 words or more. Not tested: whether a softer limit, more compute or both would change the outcome.
 - **H5 not answered.** The test-time learning run was stopped unfinished after 25 minutes, before any
   result was written or seen, to free the machine for the second version.
+
+# Second version (pre-registered 2026-12-25, 13:26, before its main runs)
+
+**Change of method.** The first version wrote a whole program blind. Now the policy sees the state the
+interpreter has reached (top four stack values of each of the four examples, plus the wanted result) and rates the next
+word. A best-first search over reached states uses these ratings. The policy learns from what the
+search finds: shorter programs for known tasks, and detours, which are the answers to other questions.
+
+**Arms.** `braid` is the full loop. `nosearch` is the control: the same network, search at test time and compute, but
+it learns only from uniformly random programs, the usual synthetic-data recipe.
+
+**Protection.** Stricter than before (`climb.Shield`): a program is dropped if it is right on all 20 examples of any
+benchmark or tuning task, or if any rest of it from a single value onwards is right on such a task of three
+words or more. The search and the network never see a benchmark task in training.
+
+**Measure.** One answer per task: the first program found that fits the 4 shown examples, right only if it is also right on the 16
+hidden ones. Work is counted in opened states; opening one runs all 41 words, and both the blind
+and the guided search are charged the full 41. Main budget: 50 opened states (2,050 executed words).
+
+**Blind reference** (breadth-first, no state visited twice), measured before the runs: 36 % with 50 opened states, 53 % with 500,
+74 % with 5,000.
+
+- **H6** Trained, with 50 opened states, every `braid` run solves more than blind search with ten times the work (more
+  than 53).
+- **H7** The same against a hundred times the work (more than 74).
+- **H8** Every `braid` run ends above every `nosearch` run (50 opened states).
+
+**Runs.** Two seeds per arm, 120 CPU minutes each on one core, 16 checkpoints, last checkpoint counts. CPU time is the budget
+so that pauses and a throttled laptop change nothing. Search during checkpoints is not charged.
+
+**Settings** were chosen on the 150 tuning tasks (`Bench.dev()`) in pilots of 1 to 6 minutes: one token per example instead of
+one per value, 2 layers, batch 512. **Seen beforehand:** benchmark scores of one development run of 36 seconds
+(28 to 31 %, below blind search). They led to one look at which lengths failed (3 words and more), and learning from detours was
+added after that look. No benchmark score of any other run was seen.
