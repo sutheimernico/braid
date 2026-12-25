@@ -123,3 +123,5 @@ Budget 30 M units per run, 360,288 parameters. Last checkpoint, benchmark of 100
 at three words, because its solve rate there reached 13 % and the limit asks for 15 %. So it spent most
 of its budget on the same 1,200 or so tasks, while 56 of the 100 benchmark tasks were written with four
 words or more. Not tested: whether a softer limit, more compute or both would change the outcome.
+- **H5 not answered.** The test-time learning run was stopped unfinished after 25 minutes, before any
+  result was written or seen, to free the machine for the second version.
