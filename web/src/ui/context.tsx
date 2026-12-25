@@ -78,7 +78,7 @@ export function Info({ what, children }: { what: string; children: ReactNode }) 
 
 export function ageText(t: Strings, seconds: number, index: number): string {
   if (index === 0) return t.hero.birth;
-  const m = Math.max(1, Math.round(seconds / 60));
+  const m = seconds < 60 ? 0 : Math.round(seconds / 60);
   return m < 60 ? t.hero.minutes(m) : t.hero.hours(Math.floor(m / 60), m % 60);
 }
 

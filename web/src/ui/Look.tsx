@@ -43,7 +43,7 @@ export function Look({ opened, shown, found, examples, onTouch }: Props) {
 
   const best = view?.probs ? view.probs.indexOf(Math.max(...view.probs)) : null;
   const say = hover ?? view?.next ?? best;
-  const percent = (p: number) => (p < 0.01 ? `< ${(0.01).toLocaleString(t.locale, { style: 'percent' })}` : p.toLocaleString(t.locale, { style: 'percent', maximumFractionDigits: 0 }));
+  const percent = (p: number) => (p < 0.01 ? t.look.under((0.01).toLocaleString(t.locale, { style: 'percent' })) : p.toLocaleString(t.locale, { style: 'percent', maximumFractionDigits: 0 }));
   const last = view?.prog[view.prog.length - 1];
 
   return (

@@ -1,9 +1,10 @@
 import { OWN } from '../data/derive';
 import { ageText, usePage } from './context';
 
-export const CODE_URL = 'https://github.com/sutheimernico/braid';
+/** Null until the code is published; the page then shows no link. */
+export const CODE_URL: string | null = null;
 const PAPERS = [
-  ['Mastering Chess and Shogi by Self-Play with a General Reinforcement Learning Algorithm', '1712.01815'],
+  ['Self-Play Pretraining with Zero Data', '2609.30063'],
   ['Thinking Fast and Slow with Deep Learning and Tree Search', '1705.08439'],
   ['Single-Agent Policy Tree Search With Guarantees', '1811.10928'],
   ['Hindsight Experience Replay', '1707.01495'],

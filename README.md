@@ -18,8 +18,9 @@ intermediate states the search may open per task.
 - **What works:** with 50 or 500 states the trained model solves clearly more than blind search.
 - **Where it loses:** with four examples and 5,000 states blind search is ahead. The model then finds programs that fit
   the four examples by luck. With eight examples most of these are rejected.
-- **What did not work:** all three goals set beforehand were missed, one of them narrowly (52 and 54, the goal was more than 53 in both runs). Learning from its own
-  search was no better than learning from random programs (control runs: 53 and 54).
+- **What did not work:** all three goals set beforehand were missed, one of them narrowly (52 and 54, the goal was more
+  than 53 in both runs). Learning from its own search was no better than learning from random programs (control
+  runs: 53 and 54).
 
 The first version wrote whole programs without looking at intermediate results and solved 6 and 7. That was measured
 differently (32 written programs per task), so the two numbers are not directly comparable.
@@ -79,5 +80,7 @@ PyTorch.
 ## Related work
 
 - [Self-Play Pretraining with Zero Data](https://arxiv.org/abs/2609.30063), the closest relative
-- [Absolute Zero](https://arxiv.org/abs/2505.03335), a model that proposes and solves its own tasks
-- [CodeIt](https://arxiv.org/abs/2402.04858), relabelling failed programs
+- [Thinking Fast and Slow with Deep Learning and Tree Search](https://arxiv.org/abs/1705.08439): search as the teacher
+- [Single-Agent Policy Tree Search With Guarantees](https://arxiv.org/abs/1811.10928): the search used here
+- [Hindsight Experience Replay](https://arxiv.org/abs/1707.01495): a missed goal is another goal reached
+- [Write, Execute, Assess](https://arxiv.org/abs/1906.04604): writing programs while looking at their state

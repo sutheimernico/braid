@@ -7,11 +7,15 @@ export type TaskResult = [right: 0 | 1, fits: 0 | 1, opened: number, prog: strin
 export type Age = { file: string; bytes: number; spent: number; known: number; solved: number; tasks: TaskResult[] };
 export type LogPoint = {
   spent: number; round: number; known: number; shortened: number; mean_len: number;
-  fresh: number; invented: number; shorter: number; rate: number; loss: number;
+  fresh: number; detours: number; shorter: number; rate: number; loss: number;
 };
 /** Solved share of the last checkpoint for a number of opened states. Empty until measured. */
 export type Budgets = Record<string, { solved: number }>;
-export type ArmRun = { seed: number; curve: [spent: number, solved: number][]; budgets: Budgets };
+export type ArmRun = {
+  seed: number; curve: [spent: number, solved: number][]; budgets: Budgets;
+  /** the same with eight shown examples; the network still sees four */
+  eight?: Budgets;
+};
 export type Shortcut = { spent: number; before: string; after: string };
 export type Task = { name: string; examples: Example[] };
 export type Run = {
@@ -22,4 +26,5 @@ export type Run = {
   width?: number;
   words: number; manifest: Manifest; ages: Age[]; arms: Record<string, ArmRun[]>; log: LogPoint[];
   shortcuts: Shortcut[]; tasks: Task[]; blind: Record<string, { solved: number; tasks: (0 | 1)[] }>;
+  blind_eight?: Budgets;
 };

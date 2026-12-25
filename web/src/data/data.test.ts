@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parse, run as execute, show } from '../engine/lang';
 import { search } from '../engine/search';
 import {
-  align, bestShortcuts, blindEquivalent, compare, detours, finals, findings, logAt, openingTask, outcome, raceResult, range, strands, worked,
+  align, bestShortcuts, compare, detours, finals, findings, goals, levels, logAt, openingTask, outcome, raceResult, range, searchHelped, strands, worked,
 } from './derive';
 import { parseInput, parseOutput } from './examples';
 import { testRun } from './testRun';
@@ -25,32 +25,43 @@ describe('derived claims', () => {
   it('uses the last evaluation of every run', () => {
     expect(finals(testRun().arms.braid!)).toMatchObject({ min: 0.5, max: 0.5, n: 1 });
   });
-  it('claims learning only when several runs all beat blind search at equal work', () => {
+  it('says yes against equal work only when several runs are all ahead', () => {
     expect(verdict(withRuns(0.5), 'blind')).toBe('open');
     expect(verdict(withRuns(0.5, 0.6), 'blind')).toBe('ahead');
     expect(verdict(withRuns(0.05, 0.6), 'blind')).toBe('open');
     expect(verdict(withRuns(0.05, 0.1), 'blind')).toBe('behind');
-    expect(worked(withRuns(0.5, 0.6))).toBe(true);
-    expect(worked(withRuns(0.5))).toBe(false);
   });
-  it('brackets the work blind search needs for the same score', () => {
-    const run = testRun();
-    expect(blindEquivalent(run, 0.05)).toEqual({ over: null, upTo: 50 });
-    expect(blindEquivalent(run, 0.1)).toEqual({ over: null, upTo: 50 });
-    expect(blindEquivalent(run, 0.3)).toEqual({ over: 50, upTo: 500 });
-    expect(blindEquivalent(run, 0.8)).toEqual({ over: 5000, upTo: null });
+  it('misses a goal as soon as one run does not clear it', () => {
+    const goals = (...v: number[]) => findings(withRuns(...v)).flatMap((f) => (f.id === 'goal' ? [[f.factor, f.verdict]] : []));
+    expect(goals(0.39, 0.5)).toEqual([[10, 'behind'], [100, 'behind']]);
+    expect(goals(0.4, 0.5)).toEqual([[10, 'behind'], [100, 'behind']]);
+    expect(goals(0.5, 0.6)).toEqual([[10, 'ahead'], [100, 'behind']]);
+    expect(goals(0.9)).toEqual([[10, 'open'], [100, 'open']]);
   });
-  it('judges the saving by the weakest run', () => {
-    expect(verdict(withRuns(0.05, 0.9), 'work')).toBe('behind');
-    expect(verdict(withRuns(0.3, 0.9), 'work')).toBe('ahead');
-  });
-  it('compares only with runs the data holds', () => {
+  it('says "learns" when every run beats blind search, and keeps the benefit of the own search apart', () => {
     const run = withRuns(0.5, 0.6);
-    expect(findings(run).map((f) => f.id)).toEqual(['blind', 'work']);
-    run.arms.nosearch = withRuns(0.2, 0.3).arms.braid!;
-    expect(verdict(run, 'arm')).toBe('ahead');
+    expect([worked(run), searchHelped(run)]).toEqual([true, null]);
+    run.arms.nosearch = withRuns(0.5, 0.55).arms.braid!;
+    expect([worked(run), searchHelped(run)]).toEqual([true, 'open']);
+    expect(worked(withRuns(0.05, 0.6))).toBe(false);
     delete run.arms.braid;
     expect(findings(run)).toEqual([]);
+  });
+  it('counts the goals set beforehand, narrow only when some run clears one', () => {
+    const run = withRuns(0.38, 0.42); // blind search: 0.4 with ten times, 0.7 with a hundred times the work
+    run.arms.nosearch = withRuns(0.39, 0.42).arms.braid!;
+    expect(goals(run)).toEqual({ total: 3, met: 0, missed: 3, narrow: 1 });
+    run.arms.braid = withRuns(0.5, 0.6).arms.braid!;
+    expect(goals(run)).toEqual({ total: 3, met: 2, missed: 1, narrow: 0 });
+    expect(goals(withRuns(0.9))).toEqual({ total: 2, met: 0, missed: 0, narrow: 0 });
+  });
+  it('compares model and blind search budget by budget, also when blind search overtakes', () => {
+    const run = withRuns(0.5, 0.5);
+    const b = (a: number, c: number, d: number) => ({ '10': { solved: 0.1 }, '50': { solved: a }, '500': { solved: c }, '5000': { solved: d } });
+    run.arms.braid![0]!.budgets = b(0.5, 0.35, 0.6);
+    run.arms.braid![1]!.budgets = b(0.6, 0.45, 0.65);
+    expect(levels(run, 4).map((l) => [l.opened, l.verdict])).toEqual([[50, 'ahead'], [500, 'open'], [5000, 'behind']]);
+    expect(levels(run, 8)).toEqual([]);
   });
   it('opens on a task that is learned and that blind search finds only with more work', () => {
     expect(openingTask(testRun())).toBe(1);
@@ -60,6 +71,17 @@ describe('derived claims', () => {
     expect(logAt(run.log, 60, (p) => p.known)).toBe(600);
     expect(strands(run).search).toEqual([0, 0.5, 1]);
     expect(strands(run).shorten[0]).toBe(1);
+  });
+  it('gets finite strands from the log exactly as scripts/export_climb.py writes it', () => {
+    const run = testRun();
+    // `thin` in the script: the last value of the first five, the mean of the others.
+    run.log = JSON.parse(`[
+      {"spent":63.0,"round":52,"known":6598,"shortened":854,"mean_len":4.771,"fresh":97.3585,"detours":53.1852,"shorter":10.037,"rate":0.3084,"loss":2.6599},
+      {"spent":122.8,"round":105,"known":12379,"shortened":1354,"mean_len":4.877,"fresh":58.4151,"detours":103.1923,"shorter":7.5385,"rate":0.3361,"loss":2.1325}]`) as Run['log'];
+    const all = Object.values(strands(run)).flat();
+    expect(all).toHaveLength(9);
+    expect(all.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)).toBe(true);
+    expect(strands(run).collect[0]).toBeCloseTo(150.5437 / 161.45, 1);
   });
 });
 

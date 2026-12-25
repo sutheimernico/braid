@@ -1,4 +1,4 @@
-import type { Bracket, Finding, RaceResult, Range } from '../data/derive';
+import type { Finding, Goals, Level, RaceResult, Range, Shown, Verdict } from '../data/derive';
 import type { Problem } from '../data/examples';
 import type { Word } from '../engine/lang';
 import { WORDS_DE, WORDS_EN } from './wordHelp';
@@ -19,7 +19,7 @@ const n = number('de-DE');
 const de = {
   locale: 'de-DE',
   n,
-  title: 'Ein Modell bringt sich selbst das Programmieren bei.',
+  title: 'Ein Modell lernt programmieren. Ganz von null.',
   titleTry: 'Ein Modell versucht, sich selbst das Programmieren beizubringen.',
   sub: 'Kein Mensch hat ihm je ein Programm gezeigt. Mach es am Zopf älter und lass es gegen stures Durchprobieren antreten.',
   code: 'Code',
@@ -31,7 +31,7 @@ const de = {
   hero: {
     slider: 'Alter des Modells',
     birth: 'Neugeboren',
-    minutes: (m: number) => `${m} Min.`,
+    minutes: (m: number) => (m < 1 ? 'unter 1 Min.' : `${m} Min.`),
     hours: (h: number, m: number) => (m ? `${h} Std. ${m} Min.` : `${h} Std.`),
     old: (t: string) => `${t} geübt`,
     solved: (k: number, of: number) => `${k} von ${of} Aufgaben`,
@@ -39,10 +39,11 @@ const de = {
       `So viele der 100 Prüfaufgaben löst das Modell in diesem Alter, wenn es höchstens ${opened} Stellen absuchen darf. Gezählt wird nur, was auch bei 16 Beispielen stimmt, die es nicht gesehen hat.`,
     play: 'Von Geburt an abspielen',
     pause: 'Anhalten',
+    sameAsBlind: 'genau so viele schafft stures Durchprobieren',
     strands: 'Die drei Strähnen',
-    strandNames: { invent: 'Erfinden', search: 'Suchen', shorten: 'Abkürzen' },
+    strandNames: { collect: 'Sammeln', search: 'Suchen', shorten: 'Abkürzen' },
     strandInfo: {
-      invent: 'So dick wie die Zahl der neuen Aufgaben pro Runde, gewürfelt oder selbst erfunden. Jede Strähne ist für sich skaliert.',
+      collect: 'So dick wie die Zahl der neuen Aufgaben pro Runde, gewürfelt oder als Umweg beim Suchen gefunden. Jede Strähne ist für sich skaliert.',
       search: 'So dick wie der Anteil der eigenen Aufgaben, die es beim Suchen löst. Jede Strähne ist für sich skaliert.',
       shorten: 'So dick wie die Zahl der Lösungen, die es pro Runde durch kürzere ersetzt. Jede Strähne ist für sich skaliert.',
     },
@@ -51,6 +52,7 @@ const de = {
   task: {
     own: 'Deine Beispiele',
     ask: 'Gesucht: ein Programm, das aus links rechts macht',
+    easy: 'Zum Einstieg eine Aufgabe, die das Modell gut kann. Viele andere gehen schlechter aus.',
     pick: 'Andere Aufgabe',
     write: 'Eigene Beispiele',
     pickTitle: 'Such dir eine Aufgabe aus',
@@ -96,6 +98,8 @@ const de = {
         case 'neither': return `Beide finden keine richtige Lösung, das Modell nach ${places(r.model)}, stures Durchprobieren nach ${n(r.blind)}.`;
       }
     },
+    average: (own: number, blind: number, opened: number): string =>
+      `${own > blind ? 'Im Schnitt ist der Abstand viel kleiner' : 'Das ist eine Ausnahme'}: Mit ${opened} Stellen löst das Modell ${pct(own)} von 100 Aufgaben, Durchprobieren ${pct(blind)}.`,
     again: 'Rennen wiederholen',
     longer: (k: number) => `Modell bis ${n(k)} Stellen suchen lassen`,
     older: 'Älter machen',
@@ -113,17 +117,21 @@ const de = {
     did: (word: string, help: string) => `„${word}“ ${help}.`,
     board: 'Welches Wort als Nächstes?',
     boardInfo: 'Je heller ein Feld, desto mehr hält das Modell von diesem Wort. Neugeboren sind alle Felder gleich hell.',
-    rates: (word: string, p: string, help: string) => `„${word}“ bekommt ${p}: ${help}.`,
+    under: (p: string) => `weniger als ${p}`,
+    rates: (word: string, p: string, help: string) => `„${word}“ bekommt ${p}. Es ${help}.`,
     done: 'Fertig. Bei allen vier Beispielen liegt genau das gewünschte Ergebnis da.',
     wait: 'Sobald die Suche läuft, siehst du hier jeden Blick des Modells.',
   },
   loop: {
-    title: 'So bringt es sich etwas bei',
-    intro: 'Am Anfang stehen gewürfelte Programme. Was sie ausrechnen, ist die Aufgabe, das Programm ist die Lösung. Ab da sucht es selbst weiter.',
+    title: 'So übt es',
+    intro: 'Am Anfang stehen gewürfelte Programme. Was sie ausrechnen, ist die Aufgabe, das Programm ist die Lösung. Dazu kommt, was es beim Suchen selbst findet.',
+    helped: (v: Verdict): string => (v === 'ahead' ? 'Aus der eigenen Suche zu lernen hat im Vergleich etwas gebracht. Die Zahlen stehen weiter unten.'
+      : v === 'behind' ? 'Aus der eigenen Suche zu lernen hat nicht geholfen: Wer nur mit Zufallsprogrammen übt, löst mehr. Die Zahlen stehen weiter unten.'
+        : 'Aus der eigenen Suche zu lernen hat nicht messbar geholfen: Nur mit Zufallsprogrammen zu üben bringt ungefähr gleich viel. Die Zahlen stehen weiter unten.'),
     short: 'Es kürzt die eigenen Lösungen ab',
-    shortNote: 'Zu jeder Übungsaufgabe kennt es schon ein Programm. Trotzdem sucht es noch einmal und behält den kürzeren Weg. Das hier sind echte Funde aus dem Training, die größten zuerst.',
+    shortNote: 'Zu jeder Übungsaufgabe kennt es schon ein Programm. Trotzdem sucht es noch einmal und behält den kürzeren Weg. Das hier ist eine Auswahl echter Funde aus dem Training, die größten zuerst.',
     words: (k: number) => (k === 1 ? '1 Wort' : `${k} Wörter`),
-    found: (i: number, of: number, when: string) => `Fund ${i} von ${of}, nach ${when} Training`,
+    found: (i: number, of: number, when: string) => `Fund ${i} von ${of}, Trainingszeit: ${when}`,
     nextShort: 'Nächster Fund', showLong: 'Langen Weg zeigen', cut: 'Abkürzen',
     proof: 'Gerade hier ausgerechnet: Beide liefern dasselbe.',
     proofInfo: 'Im Training gelten zwei Programme als gleich, wenn sie auf 48 festen Listen dasselbe ausgeben. Hier siehst du drei weitere Listen.',
@@ -135,7 +143,7 @@ const de = {
     learn: 'Dann übt es die Wege',
     learnNote: 'Aus jeder Lösung lernt es Schritt für Schritt: Bei diesem Zwischenstand war dieses Wort richtig. Danach sucht es wieder, hoffentlich ein Stück gezielter.',
     stats: { known: 'Aufgaben mit Lösung', shortened: 'mal abgekürzt', len: 'Wörter pro Lösung im Schnitt' },
-    knownInfo: 'So viele verschiedene Aufgaben hat es bis zu diesem Alter: gewürfelt, selbst erfunden oder beim Suchen gefunden. Aufgaben, die auf den 48 festen Listen einer Prüfaufgabe gleichen, sind gesperrt.',
+    knownInfo: 'So viele verschiedene Aufgaben hat es bis zu diesem Alter: gewürfelt oder als Umweg beim Suchen gefunden. Aufgaben, die auf den 48 festen Listen einer Prüfaufgabe gleichen, sind gesperrt.',
     shortenedInfo: 'So oft hat es bis zu diesem Alter eine bekannte Lösung durch eine kürzere ersetzt.',
     lenInfo: 'Durchschnitt über alle Lösungen, die es in diesem Alter kennt. Der Wert steigt, wenn es längere Aufgaben dazunimmt, und fällt, wenn es abkürzt.',
   },
@@ -143,6 +151,15 @@ const de = {
     title: 'Hat es geklappt?',
     lead: (own: Range, opened: number, blind: number) =>
       `Mit ${opened} Stellen pro Aufgabe löst das ausgelernte Modell ${span(own)} von 100 Aufgaben. Stures Durchprobieren schafft damit ${pct(blind)}.`,
+    goals: (g: Goals): string => {
+      if (!g.total) return '';
+      const word = (k: number) => ['keins', 'eins', 'zwei', 'drei'][k] ?? n(k);
+      const close = g.narrow === 0 ? '' : g.missed === 1 ? ', aber knapp' : g.narrow === 1 ? ', eines davon knapp' : `, ${word(g.narrow)} davon knapp`;
+      if (g.total > 1 && g.missed === g.total) return `Alle ${word(g.total)} vorher gesetzten Ziele hat es verfehlt${close}.`;
+      if (g.total > 1 && g.met === g.total) return `Alle ${word(g.total)} vorher gesetzten Ziele hat es erreicht.`;
+      const open = g.total - g.met - g.missed;
+      return `Vorher gesetzte Ziele: ${word(g.met)} erreicht, ${word(g.missed)} verfehlt${close}${open ? `, ${word(open)} noch offen` : ''}.`;
+    },
     noOwn: 'In diesen Daten fehlt der Hauptlauf noch.',
     single: 'Bisher ist das ein einziger Lauf. Für ein Urteil reicht das nicht.',
     time: 'Gelöste Aufgaben über die Trainingszeit',
@@ -151,18 +168,31 @@ const de = {
     work: 'Wie viel Arbeit steckt dahinter?',
     workInfo: 'Nach rechts wird die Arbeit pro Aufgabe jeweils zehnmal so groß. Je weiter links und je höher eine Linie liegt, desto gezielter wird gesucht. Gezählt sind abgesuchte Stellen, nicht Sekunden: Ein Blick des Modells kostet mehr Rechenzeit als eine blinde Stelle.',
     workAxis: 'Stellen pro Aufgabe',
+    shown: 'Gezeigte Beispiele', examples: (k: Shown) => `${k} Beispiele`,
+    work4: 'Das ist die vorher festgelegte Messung. Vier Beispiele sind sichtbar, und das erste Programm, das auf alle vier passt, zählt als Antwort.',
+    work8: 'Hier sind acht Beispiele sichtbar. Das Netz sieht weiter nur vier davon. Die anderen vier werfen Programme raus, die bloß zufällig passen, und die Suche geht weiter. Stures Durchprobieren bekommt dieselben acht.',
+    after: 'Diese Messung kam erst dazu, als die Ergebnisse mit vier Beispielen bekannt waren. Sie ist nachträglich ausprobiert und ersetzt die festgelegte Messung nicht.',
+    levels: (l: Level[]): string => {
+      const at = (v: Verdict) => l.filter((x) => x.verdict === v).map((x) => `bei ${n(x.opened)} Stellen (${span(x.own)} gegen ${pct(x.blind)})`).join(', ').replace(/, (?!.*, )/, ' und ');
+      return [
+        at('ahead') && `Das Modell liegt vorn ${at('ahead')}.`,
+        at('open') && `Kein klarer Unterschied ${at('open')}.`,
+        at('behind') && `Stures Durchprobieren liegt vorn ${at('behind')}.`,
+      ].filter(Boolean).join(' ');
+    },
     workMissing: (opened: number) => `Fürs Modell liegt hier nur die Messung mit ${opened} Stellen vor.`,
-    arms: { braid: 'Lernt aus der Suche', nosearch: 'Übt nur Zufallsprogramme', noinvent: 'Ohne eigene Erfindungen' } as Record<string, string>,
+    arms: { braid: 'Lernt aus der Suche', nosearch: 'Übt nur Zufallsprogramme' } as Record<string, string>,
     blind: 'Durchprobieren',
     blindRef: (k: number) => `Durchprobieren, ${n(k)} Stellen`,
     table: 'Als Tabelle', plot: 'Als Kurve',
     nth: (i: number) => `Lauf ${i}`,
     noArms: 'Der Vergleichslauf ohne Suche fehlt in diesen Daten noch.',
     claims: 'Was sich daraus sagen lässt',
-    claimsInfo: 'Ein Ja oder Nein gibt es nur, wenn sich die Läufe der beiden Seiten nicht überschneiden. Bei wenigen Läufen ist auch das ein Hinweis, kein Beweis.',
-    outcome: { ahead: 'ja', behind: 'nein', open: 'offen' },
+    claimsFor: (k: number) => `Alles hier ist mit ${k} gezeigten Beispielen gemessen.`,
+    claimsInfo: 'Vor den Läufen festgelegt waren die Ziele gegen Durchprobieren mit mehr Arbeit und gegen reines Üben mit Zufallsprogrammen. Ein Ja gibt es nur, wenn jeder Lauf vorn liegt. Bei wenigen Läufen ist auch das ein Hinweis, kein Beweis.',
+    outcome: { ahead: 'ja', behind: 'nein', open: 'nicht belegt' },
     grid: 'Die 100 Prüfaufgaben',
-    gridNote: 'Jedes Feld ist eine Aufgabe. Verschieb das Alter und schau, was dazukommt. Tipp ein Feld an, dann läuft das Rennen oben damit.',
+    gridNote: 'Jedes Feld ist eine Aufgabe. Verschieb das Alter und schau, was sich ändert. Tipp ein Feld an, dann läuft das Rennen oben damit.',
     gridInfo: (wide: boolean) => `Dunkel heißt: schnell gelöst. Hell heißt: gelöst, aber nach vielen Stellen. Leer heißt: nicht gelöst.${wide ? ' In der Auswertung sucht das Modell acht Stellen auf einmal ab, oben immer nur eine. Darum kann es dort anders ausgehen.' : ''}`,
     gridSolved: 'gelöst', gridOpen: 'nicht gelöst',
     gridBlind: (k: number | null) => (k === null ? 'Durchprobieren schafft sie auch mit dem größten Budget nicht.' : `Durchprobieren schafft sie mit höchstens ${n(k)} Stellen.`),
@@ -173,17 +203,20 @@ const de = {
       case 'blind':
         return {
           claim: 'Löst es mehr als stures Durchprobieren mit gleich viel Arbeit?',
-          result: `${span(f.own)} von 100 gegen ${pct(f.blind)}. ${f.own.n < 2 ? (f.verdict === 'behind' ? 'Der einzige Lauf liegt nicht darüber.' : 'Der einzige Lauf liegt darüber, aber einer reicht nicht für ein Ja.') : f.verdict === 'ahead' ? `Alle ${f.own.n} Läufe liegen darüber.` : f.verdict === 'behind' ? 'Kein Lauf liegt darüber.' : 'Nicht jeder Lauf liegt darüber.'}`,
+          result: `${span(f.own)} von 100 gegen ${pct(f.blind)}. ${f.own.n < 2 ? (f.verdict === 'behind' ? 'Der einzige Lauf liegt nicht darüber.' : 'Der einzige Lauf liegt darüber, aber einer reicht nicht für ein Ja.') : f.verdict === 'ahead' ? `${f.own.n === 2 ? 'Beide' : `Alle ${f.own.n}`} Läufe liegen darüber.` : f.verdict === 'behind' ? 'Kein Lauf liegt darüber.' : 'Nicht jeder Lauf liegt darüber.'} Ein vorher gesetztes Ziel war das nicht.`,
         };
-      case 'work':
-        return { claim: 'Spart es dem Suchen Arbeit?', result: `${f.weakest * 100 < 0.5 ? 'Der schwächste Lauf löst nichts.' : `Der schwächste Lauf löst ${pct(f.weakest)} Aufgaben.`} ${bracketDe(f.bracket)}` };
+      case 'goal':
+        return {
+          claim: `Löst es mehr als stures Durchprobieren mit ${n(f.factor)}-mal so viel Arbeit?`,
+          result: `${span(f.own)} gegen ${pct(f.blind)} mit ${n(f.opened)} Stellen. ${f.verdict === 'ahead' ? 'Jeder Lauf liegt darüber, das vorher gesetzte Ziel ist erreicht.' : f.verdict === 'open' ? 'Der einzige Lauf liegt darüber, aber einer reicht nicht für ein Ja.' : `${f.own.max > f.blind ? 'Nicht jeder' : 'Kein'} Lauf liegt darüber, das vorher gesetzte Ziel ist verfehlt.`}`,
+        };
       case 'arm': {
         const gap = lead(f.own, f.other);
         const few = f.own.n < 2 || f.other.n < 2;
-        const name = f.arm === 'nosearch' ? 'mit Zufallsprogrammen' : f.arm === 'noinvent' ? 'ohne eigene Erfindungen' : f.arm;
+        const name = f.arm === 'nosearch' ? 'nur mit Zufallsprogrammen' : f.arm;
         return {
-          claim: f.arm === 'nosearch' ? 'Hilft es, aus der eigenen Suche zu lernen?' : f.arm === 'noinvent' ? 'Helfen eigene Erfindungen?' : `Besser als „${f.arm}“?`,
-          result: `${span(f.own)} gegen ${span(f.other)} ${name}. ${gap === null ? 'Im Schnitt gleichauf' : `Im Schnitt ${n(Math.abs(gap), 1)} ${gap > 0 ? 'mehr' : 'weniger'}`}, ${few ? 'aber es sind zu wenige Läufe für ein Urteil' : f.verdict === 'open' ? 'aber die Läufe überschneiden sich' : 'und die Läufe überschneiden sich nicht'}.${f.arm === 'nosearch' ? ' Diesem Vergleich fehlen Suche und eigene Erfindungen zugleich.' : ''}`,
+          claim: f.arm === 'nosearch' ? 'Hilft es, aus der eigenen Suche zu lernen?' : `Besser als „${f.arm}“?`,
+          result: `${span(f.own)} gegen ${span(f.other)} ${name}. ${gap === null ? 'Im Schnitt gleichauf' : `Im Schnitt ${n(Math.abs(gap), 1)} ${gap > 0 ? 'mehr' : 'weniger'}`}, ${few ? 'aber es sind zu wenige Läufe für ein Urteil' : f.verdict === 'open' ? 'und die Läufe überschneiden sich. Ein Unterschied ist nicht messbar, das vorher gesetzte Ziel ist verfehlt' : 'und die Läufe überschneiden sich nicht'}.`,
         };
       }
     }
@@ -215,17 +248,11 @@ const de = {
       'Gezählt werden abgesuchte Stellen, nicht Sekunden. Jeder Blick des Modells kostet zusätzliche Rechenzeit.',
       'Vier Beispiele lassen manchmal mehrere Regeln zu. Dann kann eine passende Antwort trotzdem falsch sein.',
     ],
-    papersTitle: 'Darauf baut es auf',
-    name: 'Braid heißt Zopf: Erfinden, Suchen und Abkürzen greifen ineinander. Das Bild stammt von Münchhausen, der sich am eigenen Haar aus dem Sumpf zog.',
+    papersTitle: 'Verwandte Arbeiten',
+    name: 'Braid heißt Zopf: Sammeln, Suchen und Abkürzen greifen ineinander. Das Bild stammt von Münchhausen, der sich am eigenen Haar aus dem Sumpf zog.',
   },
   words: WORDS_DE as Record<Word, string>,
 };
-
-function bracketDe({ over, upTo }: Bracket): string {
-  if (over === null) return `Dafür braucht stures Durchprobieren höchstens ${n(upTo ?? 0)} Stellen, also keine Ersparnis.`;
-  if (upTo === null) return `So viel schafft stures Durchprobieren selbst mit ${n(over)} Stellen nicht.`;
-  return `Dafür braucht stures Durchprobieren mehr als ${n(over)} und höchstens ${n(upTo)} Stellen.`;
-}
 
 export type Strings = typeof de;
 
@@ -233,7 +260,7 @@ const e = number('en-GB');
 const en: Strings = {
   locale: 'en-GB',
   n: e,
-  title: 'A model teaches itself to write programs.',
+  title: 'A model learns to program. From scratch.',
   titleTry: 'A model tries to teach itself to write programs.',
   sub: 'No human ever showed it a program. Pull the braid to make it older and race it against plain trial and error.',
   code: 'Code',
@@ -245,16 +272,17 @@ const en: Strings = {
   hero: {
     slider: 'Age of the model',
     birth: 'Newborn',
-    minutes: (m) => `${m} min`,
+    minutes: (m) => (m < 1 ? 'under 1 min' : `${m} min`),
     hours: (h, m) => (m ? `${h} h ${m} min` : `${h} h`),
     old: (t) => `${t} of practice`,
     solved: (k, of) => `${k} of ${of} tasks`,
     solvedInfo: (opened) => `How many of the 100 test tasks the model solves at this age when it may search at most ${opened} places. Only counted when the answer also holds on 16 examples it has not seen.`,
     play: 'Play from birth', pause: 'Pause',
+    sameAsBlind: 'exactly what trial and error gets',
     strands: 'The three strands',
-    strandNames: { invent: 'Inventing', search: 'Searching', shorten: 'Shortening' },
+    strandNames: { collect: 'Collecting', search: 'Searching', shorten: 'Shortening' },
     strandInfo: {
-      invent: 'As thick as the number of new tasks per round, random or self-invented. Each strand has its own scale.',
+      collect: 'As thick as the number of new tasks per round, random or found as detours while searching. Each strand has its own scale.',
       search: 'As thick as the share of its own tasks it solves by searching. Each strand has its own scale.',
       shorten: 'As thick as the number of solutions it replaces with shorter ones per round. Each strand has its own scale.',
     },
@@ -262,6 +290,7 @@ const en: Strings = {
   },
   task: {
     own: 'Your examples', ask: 'Wanted: a program that turns left into right',
+    easy: 'To start with, a task the model is good at. Many others turn out worse.',
     pick: 'Another task', write: 'Your own examples', pickTitle: 'Pick a task',
     pickNote: 'Yellow marks what the model solved at this age in the evaluation.',
     close: 'Close', writeTitle: 'Your own examples',
@@ -295,6 +324,8 @@ const en: Strings = {
         case 'neither': return `Neither finds a right answer, the model after ${places(r.model)}, trial and error after ${e(r.blind)}.`;
       }
     },
+    average: (own, blind, opened) =>
+      `${own > blind ? 'On average the gap is much smaller' : 'This is an exception'}: with ${opened} places the model solves ${pct(own)} of 100 tasks, trial and error ${pct(blind)}.`,
     again: 'Run the race again', longer: (k) => `Let the model search up to ${e(k)} places`, older: 'Make it older',
   },
   look: {
@@ -307,17 +338,21 @@ const en: Strings = {
     did: (word, help) => `“${word}” ${help}.`,
     board: 'Which word comes next?',
     boardInfo: 'The brighter a field, the more the model thinks of this word. For a newborn, all fields are equally bright.',
-    rates: (word, p, help) => `“${word}” gets ${p}: ${help}.`,
+    under: (p) => `less than ${p}`,
+    rates: (word, p, help) => `“${word}” gets ${p}. It ${help}.`,
     done: 'Done. All four examples end in exactly the wanted result.',
     wait: 'Once the search runs, you can see every look of the model here.',
   },
   loop: {
-    title: 'How it teaches itself',
-    intro: 'It starts from random programs. What they compute is the task, the program is the solution. From there it searches on by itself.',
+    title: 'How it practises',
+    intro: 'It starts from random programs. What they compute is the task, the program is the solution. What it finds while searching is added to that.',
+    helped: (v) => (v === 'ahead' ? 'Learning from its own search paid off in the comparison. The numbers are further down.'
+      : v === 'behind' ? 'Learning from its own search did not help: practising random programs only solves more. The numbers are further down.'
+        : 'Learning from its own search did not help measurably: practising random programs only does about as well. The numbers are further down.'),
     short: 'It shortens its own solutions',
-    shortNote: 'For every practice task it already knows one program. It searches again anyway and keeps the shorter path. These are real finds from training, the largest first.',
+    shortNote: 'For every practice task it already knows one program. It searches again anyway and keeps the shorter path. This is a selection of real finds from training, the largest first.',
     words: (k) => (k === 1 ? '1 word' : `${k} words`),
-    found: (i, of, when) => `Find ${i} of ${of}, after ${when} of training`,
+    found: (i, of, when) => `Find ${i} of ${of}, training time: ${when}`,
     nextShort: 'Next find', showLong: 'Show the long path', cut: 'Shorten',
     proof: 'Computed here just now: both give the same.',
     proofInfo: 'In training, two programs count as equal when they give the same output on 48 fixed lists. Here you see three more lists.',
@@ -329,13 +364,22 @@ const en: Strings = {
     learn: 'Then it practises the paths',
     learnNote: 'It learns from every solution step by step: in this state, this word was right. Then it searches again, hopefully a little more to the point.',
     stats: { known: 'tasks with a solution', shortened: 'times shortened', len: 'words per solution on average' },
-    knownInfo: 'So many different tasks it has up to this age: random, self-invented or found while searching. Tasks that match a test task on the 48 fixed lists are banned.',
+    knownInfo: 'So many different tasks it has up to this age: random or found as detours while searching. Tasks that match a test task on the 48 fixed lists are banned.',
     shortenedInfo: 'How often it has replaced a known solution with a shorter one up to this age.',
     lenInfo: 'Average over all solutions it knows at this age. It rises when longer tasks are added and falls when solutions get shorter.',
   },
   results: {
     title: 'Did it work?',
     lead: (own, opened, blind) => `With ${opened} places per task, the fully trained model solves ${span(own)} of 100 tasks. Trial and error gets ${pct(blind)} with the same work.`,
+    goals: (g) => {
+      if (!g.total) return '';
+      const word = (k: number) => ['none', 'one', 'two', 'three'][k] ?? e(k);
+      const close = g.narrow === 0 ? '' : g.missed === 1 ? ', though narrowly' : `, ${word(g.narrow)} of them narrowly`;
+      if (g.total > 1 && g.missed === g.total) return `It missed all ${word(g.total)} goals set beforehand${close}.`;
+      if (g.total > 1 && g.met === g.total) return `It reached all ${word(g.total)} goals set beforehand.`;
+      const open = g.total - g.met - g.missed;
+      return `Goals set beforehand: ${word(g.met)} reached, ${word(g.missed)} missed${close}${open ? `, ${word(open)} still open` : ''}.`;
+    },
     noOwn: 'The main run is not in this data yet.',
     single: 'So far this is a single run. That is not enough for a verdict.',
     time: 'Tasks solved over training time',
@@ -344,16 +388,29 @@ const en: Strings = {
     work: 'How much work does it take?',
     workInfo: 'Each step to the right means ten times the work per task. The further left and the higher a line, the more focused the search. Counted are places searched, not seconds: one look of the model takes more computing time than one blind place.',
     workAxis: 'Places per task',
+    shown: 'Examples shown', examples: (k) => `${k} examples`,
+    work4: 'This is the measurement fixed beforehand. Four examples are visible, and the first program that fits all four counts as the answer.',
+    work8: 'Here eight examples are visible. The network still sees only four of them. The other four reject programs that merely fit by luck, and the search goes on. Trial and error gets the same eight.',
+    after: 'This measurement was added only after the results with four examples were known. It was tried in hindsight and does not replace the one fixed beforehand.',
+    levels: (l) => {
+      const at = (v: Verdict) => l.filter((x) => x.verdict === v).map((x) => `at ${e(x.opened)} places (${span(x.own)} against ${pct(x.blind)})`).join(', ').replace(/, (?!.*, )/, ' and ');
+      return [
+        at('ahead') && `The model leads ${at('ahead')}.`,
+        at('open') && `No clear difference ${at('open')}.`,
+        at('behind') && `Trial and error leads ${at('behind')}.`,
+      ].filter(Boolean).join(' ');
+    },
     workMissing: (opened) => `For the model there is only the measurement with ${opened} places here.`,
-    arms: { braid: 'Learns from searching', nosearch: 'Practises random programs only', noinvent: 'Without its own inventions' },
+    arms: { braid: 'Learns from searching', nosearch: 'Practises random programs only' },
     blind: 'Trial and error', blindRef: (k) => `Trial and error, ${e(k)} places`,
     table: 'As a table', plot: 'As a chart', nth: (i) => `Run ${i}`,
     noArms: 'The comparison run without searching is not in this data yet.',
     claims: 'What this shows and what it does not',
-    claimsInfo: 'A yes or no is only given when the runs of both sides do not overlap. With few runs, even that is a hint, not proof.',
-    outcome: { ahead: 'yes', behind: 'no', open: 'open' },
+    claimsFor: (k) => `Everything here is measured with ${k} examples shown.`,
+    claimsInfo: 'The goals against trial and error with more work and against practising random programs only were fixed before the runs. A yes is only given when every run is ahead. With few runs, even that is a hint, not proof.',
+    outcome: { ahead: 'yes', behind: 'no', open: 'not shown' },
     grid: 'The 100 test tasks',
-    gridNote: 'Each field is a task. Move the age and see what is added. Tap a field to run the race above with it.',
+    gridNote: 'Each field is a task. Move the age and see what changes. Tap a field to run the race above with it.',
     gridInfo: (wide) => `Dark means solved quickly. Light means solved, but after many places. Empty means not solved.${wide ? ' In the evaluation the model searches eight places at a time, above always one. The outcome there can differ.' : ''}`,
     gridSolved: 'solved', gridOpen: 'not solved',
     gridBlind: (k) => (k === null ? 'Trial and error does not solve it even with the largest budget.' : `Trial and error solves it within ${e(k)} places.`),
@@ -364,17 +421,20 @@ const en: Strings = {
       case 'blind':
         return {
           claim: 'Does it solve more than trial and error with the same work?',
-          result: `${span(f.own)} of 100 against ${pct(f.blind)}. ${f.own.n < 2 ? (f.verdict === 'behind' ? 'The only run is not above it.' : 'The only run is above it, but one is not enough for a yes.') : f.verdict === 'ahead' ? `All ${f.own.n} runs are above it.` : f.verdict === 'behind' ? 'No run is above it.' : 'Not every run is above it.'}`,
+          result: `${span(f.own)} of 100 against ${pct(f.blind)}. ${f.own.n < 2 ? (f.verdict === 'behind' ? 'The only run is not above it.' : 'The only run is above it, but one is not enough for a yes.') : f.verdict === 'ahead' ? `${f.own.n === 2 ? 'Both' : `All ${f.own.n}`} runs are above it.` : f.verdict === 'behind' ? 'No run is above it.' : 'Not every run is above it.'} This was not a goal set beforehand.`,
         };
-      case 'work':
-        return { claim: 'Does it save the search work?', result: `${f.weakest * 100 < 0.5 ? 'The weakest run solves nothing.' : `The weakest run solves ${pct(f.weakest)} tasks.`} ${bracketEn(f.bracket)}` };
+      case 'goal':
+        return {
+          claim: `Does it solve more than trial and error with ${e(f.factor)} times the work?`,
+          result: `${span(f.own)} against ${pct(f.blind)} with ${e(f.opened)} places. ${f.verdict === 'ahead' ? 'Every run is above it, the goal set beforehand is reached.' : f.verdict === 'open' ? 'The only run is above it, but one is not enough for a yes.' : `${f.own.max > f.blind ? 'Not every' : 'No'} run is above it, the goal set beforehand is missed.`}`,
+        };
       case 'arm': {
         const gap = lead(f.own, f.other);
         const few = f.own.n < 2 || f.other.n < 2;
-        const name = f.arm === 'nosearch' ? 'with random programs' : f.arm === 'noinvent' ? 'without its own inventions' : f.arm;
+        const name = f.arm === 'nosearch' ? 'with random programs only' : f.arm;
         return {
-          claim: f.arm === 'nosearch' ? 'Does it help to learn from its own search?' : f.arm === 'noinvent' ? 'Do its own inventions help?' : `Better than “${f.arm}”?`,
-          result: `${span(f.own)} against ${span(f.other)} ${name}. ${gap === null ? 'Level on average' : `${e(Math.abs(gap), 1)} ${gap > 0 ? 'more' : 'fewer'} on average`}, ${few ? 'but there are too few runs to judge' : f.verdict === 'open' ? 'but the runs overlap' : 'and the runs do not overlap'}.${f.arm === 'nosearch' ? ' That comparison lacks both the search and its own inventions.' : ''}`,
+          claim: f.arm === 'nosearch' ? 'Does it help to learn from its own search?' : `Better than “${f.arm}”?`,
+          result: `${span(f.own)} against ${span(f.other)} ${name}. ${gap === null ? 'Level on average' : `${e(Math.abs(gap), 1)} ${gap > 0 ? 'more' : 'fewer'} on average`}, ${few ? 'but there are too few runs to judge' : f.verdict === 'open' ? 'and the runs overlap. No difference can be measured, the goal set beforehand is missed' : 'and the runs do not overlap'}.`,
         };
       }
     }
@@ -403,16 +463,10 @@ const en: Strings = {
       'Counted are places searched, not seconds. Every look of the model costs extra computing time.',
       'Four examples sometimes allow several rules. Then an answer that fits can still be wrong.',
     ],
-    papersTitle: 'What it builds on',
-    name: 'Inventing, searching and shortening are braided into one loop. The picture is Baron Münchhausen, who pulled himself out of a swamp by his own hair.',
+    papersTitle: 'Related work',
+    name: 'Collecting, searching and shortening are braided into one loop. The picture is Baron Münchhausen, who pulled himself out of a swamp by his own hair.',
   },
   words: WORDS_EN,
 };
-
-function bracketEn({ over, upTo }: Bracket): string {
-  if (over === null) return `Trial and error needs at most ${e(upTo ?? 0)} places for that, so nothing is saved.`;
-  if (upTo === null) return `Trial and error does not get there even with ${e(over)} places.`;
-  return `Trial and error needs more than ${e(over)} and at most ${e(upTo)} places for that.`;
-}
 
 export const STRINGS: Record<Lang, Strings> = { de, en };

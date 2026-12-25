@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SHOWN, align, bestShortcuts, detours, logAt } from '../data/derive';
+import { SHOWN, align, bestShortcuts, detours, logAt, searchHelped } from '../data/derive';
 import { parse, run as execute, show, showValue, same } from '../engine/lang';
 import { AgeSlider, Info, ageText, usePage, useReducedMotion } from './context';
 import type { Finished } from './Hero';
@@ -8,13 +8,15 @@ import type { Choice } from './TaskPanel';
 
 /** How searching produces everything the model learns from. */
 export function Loop({ finished, choice }: { finished: Finished | null; choice: Choice }) {
-  const { t } = usePage();
+  const { run, t } = usePage();
+  const helped = searchHelped(run);
   return (
     <section className="loop" aria-labelledby="loop-title">
       <div className="wide">
         <div className="head">
           <h2 id="loop-title">{t.loop.title}</h2>
           <p>{t.loop.intro}</p>
+          {helped && <p><b>{t.loop.helped(helped)}</b></p>}
         </div>
       </div>
       <Shortcuts />

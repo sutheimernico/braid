@@ -4,11 +4,11 @@ import { frames, paintBraid, paintTail, smooth, type Point } from './braid';
 import { Info, ageText, usePage, useReducedMotion, useWidth } from './context';
 
 export const HAIR = {
-  invent: { dark: '#7a5410', mid: '#e0ac3c', light: '#fbe08c' },
+  collect: { dark: '#7a5410', mid: '#e0ac3c', light: '#fbe08c' },
   search: { dark: '#57290c', mid: '#ab6326', light: '#dc9a52' },
   shorten: { dark: '#75694a', mid: '#cfc39c', light: '#f7f1d8' },
 } as const;
-const ORDER = ['invent', 'search', 'shorten'] as const;
+const ORDER = ['collect', 'search', 'shorten'] as const;
 const THUMB = 44;
 
 /**
@@ -163,7 +163,7 @@ export function Landscape({ onTouch }: { onTouch: () => void }) {
   const ticks = Array.from({ length: Math.floor(best / grid) }, (_, i) => (i + 1) * grid);
   // The flag floats clear of the curve wherever it would cover a peak; a thread ties it to the end.
   const span = small ? 192 : 232;
-  const flip = end ? end.x > width - (small ? 150 : 200) : false;
+  const flip = end ? end.x > width - (small ? 176 : 200) : false;
   const from = end ? (flip ? end.x + 26 - span : end.x - 26) : 0;
   const peak = g && end ? Math.min(end.y, ...g.f.filter((p) => p.x > from - 6 && p.x < from + span).map((p) => p.y + (p.x > end.x ? reach - 4 : 0))) : 0;
 
@@ -197,6 +197,7 @@ export function Landscape({ onTouch }: { onTouch: () => void }) {
           <p className={`flag${flip ? ' flip' : ''}`} style={{ left: end.x, top: peak - reach }}>
             <b>{t.hero.solved(solved, run.tasks.length)}</b>
             <Info what={t.hero.solved(solved, run.tasks.length)}>{t.hero.solvedInfo(run.opened)}</Info>
+            {age === 0 && blind !== undefined && solved === Math.round(blind * 100) && <small>{t.hero.sameAsBlind}</small>}
           </p>
         </>
       )}

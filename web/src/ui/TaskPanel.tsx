@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { showValue, type Value } from '../engine/lang';
 import type { Example } from '../engine/judge';
 import { format, parseInput, parseOutput, type Problem } from '../data/examples';
-import { SHOWN } from '../data/derive';
+import { SHOWN, openingTask } from '../data/derive';
 import { usePage } from './context';
 import { taskName } from './taskNames';
 
@@ -26,6 +26,7 @@ export function TaskStrip({ choice, examples, onChoose, onTouch }: Props) {
       <div>
         <h2 data-testid="taskname">{choice.kind === 'bench' ? taskName(run.tasks[choice.index]!.name, lang) : t.task.own}</h2>
         <p className="ask">{t.task.ask}</p>
+        {choice.kind === 'bench' && choice.index === openingTask(run) && <p className="ask">{t.task.easy}</p>}
       </div>
       <ul className="examples">
         {examples.map(([x, y], i) => <li key={i}>{showValue(x)} <span aria-hidden="true">→</span> <b>{showValue(y)}</b></li>)}

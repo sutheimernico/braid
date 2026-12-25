@@ -11,7 +11,7 @@ export function testRun(): Run {
     file: `models/age0${i}.bin`, bytes: 1, spent: i * 60, known: i * 100, solved, tasks,
   });
   const log = (spent: number, rate: number, shorter: number): LogPoint => ({
-    spent, round: spent, known: spent * 10, shortened: spent, mean_len: 3, fresh: 10, invented: 0, shorter, rate, loss: 1,
+    spent, round: spent, known: spent * 10, shortened: spent, mean_len: 3, fresh: 10, detours: 5, shorter, rate, loss: 1,
   });
   const ages = [
     age(0, 0, [no, no]),

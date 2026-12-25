@@ -21,10 +21,24 @@ measurable gain. Table and deviations: `docs/experiments.md`.
 - Eight examples are shown as an extra measurement and never replace the registered one.
 
 ## Open
-- Needs Nico: git remote, visibility, GitHub Pages, portfolio entry. The code link on the page is a placeholder until then.
-- Before publishing: commit or build `web/public/data/`, run the publish checklist in `~/private/CLAUDE.md`, add a LICENSE.
+- Needs Nico: git remote, visibility, GitHub Pages, portfolio entry. The page shows no code link until then.
+- Before publishing: commit or build `web/public/data/`, set the code link on the page, run the publish checklist in
+  `~/private/CLAUDE.md`.
 - Not tested: real phone, Safari, Firefox, screen reader.
 - Ideas, not started: let the network see eight examples; more seeds to detect a small effect of learning from search.
+
+## State review of the page (real data)
+| State | Screenshot | Verdict |
+|---|---|---|
+| Birth, middle, end (390, 768, 1440, DE and EN) | `birth`, `middle`, `end` | ok, says that birth equals blind search |
+| Race won, lost, tie, no answer | `end`, `lost`, `pick0`, `ownnone` | ok |
+| Own examples empty, invalid, valid | `ownempty`, `owninvalid`, `ownvalid` | ok |
+| Chart with 4 and 8 examples, tables | `w4`, `w8`, `t4`, `t8` | ok, tables scroll sideways at 390 |
+| Data load error | `error` | ok, retry button |
+| Tablet 820 after the last fixes | `my-820-*` | ok, no overflow, no console errors |
+
+Independent design review: 4.1 of 5, eleven findings, all fixed afterwards. No second independent review after the fixes.
+Screenshots were in a temporary folder and are not kept.
 
 ## Laptop
 Heavy jobs only one project at a time, at most 2 cores, with a temperature guard (freeze at 82 °C). Turbo is off and the CPU

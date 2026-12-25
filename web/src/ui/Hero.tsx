@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SHOWN, outcome, raceResult, worked, type Outcome } from '../data/derive';
+import { SHOWN, openingTask, outcome, raceResult, worked, type Outcome } from '../data/derive';
 import type { Example } from '../engine/judge';
 import { WORDS } from '../engine/lang';
 import { foundBy, type Opened } from '../engine/search';
@@ -78,6 +78,10 @@ export function Hero({ choice, onChoose, onFinished }: Props) {
   const over = race.model.done && race.blind.done;
   const result = over ? raceResult({ outcome: ends.model, opened: model.opened.length }, { outcome: ends.blind, opened: blind.opened.length }) : null;
 
+  // The opening task is one the model is good at; next to its result stands what holds for all tasks.
+  const opening = choice.kind === 'bench' && choice.index === openingTask(run);
+  const average = run.blind[String(run.opened)]?.solved;
+
   return (
     <section className="hero" aria-label={title}>
       <div className="sky">
@@ -109,7 +113,12 @@ export function Hero({ choice, onChoose, onFinished }: Props) {
             />
           </div>
           <div className="finish">
-            <p className="verdict" aria-live="polite" data-testid="verdict">{result ? t.race.result(result, age === 0) : ''}</p>
+            <div aria-live="polite">
+              <p className="verdict" data-testid="verdict">{result ? t.race.result(result, age === 0) : ''}</p>
+              {opening && average !== undefined && (result?.id === 'less' || result?.id === 'onlyModel') && (
+                <p className="average" data-testid="average">{t.race.average(run.ages[age]!.solved, average, run.opened)}</p>
+              )}
+            </div>
             <p className="acts">
               {race.model.done && !found && age < last && <button className="act" onClick={() => { stop(); setAge(last); }}>{t.race.older}</button>}
               {race.model.done && !found && limit < LONGER && age === last && <button className="act" onClick={() => { stop(); setLonger(choice); }}>{t.race.longer(LONGER)}</button>}

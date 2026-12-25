@@ -49,7 +49,7 @@ export function App() {
       {run?.note && <p className="note" role="note">{run.note}</p>}
       <nav className="top wide">
         <span className="mark">braid</span>
-        <a href={CODE_URL}>{t.code}</a>
+        {CODE_URL && <a href={CODE_URL}>{t.code}</a>}
         <div className="switch" role="group" aria-label={t.langLabel}>
           {(['de', 'en'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
         </div>

@@ -10,6 +10,7 @@ export type Verdict = 'ahead' | 'behind' | 'open';
 
 export const SHOWN = 4;
 export const OWN = 'braid';
+export const CONTROL = 'nosearch';
 
 export function range(values: number[]): Range {
   return {
@@ -31,32 +32,24 @@ export function compare(a: Range, b: Range): Verdict {
 export const blindLevels = (run: Run): { opened: number; solved: number }[] =>
   Object.entries(run.blind).map(([k, v]) => ({ opened: Number(k), solved: v.solved })).sort((a, b) => a.opened - b.opened);
 
-/** How much work blind search needs to solve as much: more than `over` states, at most `upTo`. */
-export type Bracket = { over: number | null; upTo: number | null };
-export function blindEquivalent(run: Run, solved: number): Bracket {
-  const levels = blindLevels(run);
-  const i = levels.findIndex((l) => l.solved >= solved);
-  if (i < 0) return { over: levels[levels.length - 1]?.opened ?? null, upTo: null };
-  return { over: levels[i - 1]?.opened ?? null, upTo: levels[i]!.opened };
-}
-
 export type Finding =
   | { id: 'blind'; own: Range; blind: number; verdict: Verdict }
-  | { id: 'work'; weakest: number; bracket: Bracket; verdict: Verdict }
+  /** goals set before the runs: more than blind search with `factor` times the work, in every run */
+  | { id: 'goal'; own: Range; blind: number; opened: number; factor: number; verdict: Verdict }
   | { id: 'arm'; arm: string; own: Range; other: Range; verdict: Verdict };
 
 export function findings(run: Run): Finding[] {
   const mine = run.arms[OWN];
   if (!mine?.length) return [];
   const own = finals(mine);
-  const level = run.blind[String(run.opened)]?.solved;
   const out: Finding[] = [];
-  if (level !== undefined) {
-    const verdict = own.max <= level ? 'behind' : own.n > 1 && own.min > level ? 'ahead' : 'open';
-    out.push({ id: 'blind', own, blind: level, verdict });
-    const bracket = blindEquivalent(run, own.min);
-    const saves = bracket.over !== null && bracket.over >= run.opened;
-    out.push({ id: 'work', weakest: own.min, bracket, verdict: !saves ? 'behind' : own.n > 1 ? 'ahead' : 'open' });
+  for (const { opened, solved: blind } of blindLevels(run)) {
+    if (opened === run.opened) {
+      out.push({ id: 'blind', own, blind, verdict: own.max <= blind ? 'behind' : own.n > 1 && own.min > blind ? 'ahead' : 'open' });
+    } else if (opened > run.opened) {
+      const verdict = own.min <= blind ? 'behind' : own.n > 1 ? 'ahead' : 'open';
+      out.push({ id: 'goal', own, blind, opened, factor: opened / run.opened, verdict });
+    }
   }
   for (const [arm, runs] of Object.entries(run.arms)) {
     if (arm === OWN || !runs.length) continue;
@@ -66,8 +59,43 @@ export function findings(run: Run): Finding[] {
   return out;
 }
 
-/** "Teaches itself" may only stand in the headline when every run beats blind search at equal work. */
+/** Did learning from its own search help? Null while the control run is missing. */
+export const searchHelped = (run: Run): Verdict | null =>
+  findings(run).find((f) => f.id === 'arm' && f.arm === CONTROL)?.verdict ?? null;
+
+/** "Learns to program" may stand in the headline when every run beats blind search at equal work. */
 export const worked = (run: Run): boolean => findings(run).some((f) => f.id === 'blind' && f.verdict === 'ahead');
+
+export type Goals = { total: number; met: number; missed: number; narrow: number };
+/** The goals set before the runs. Narrow: missed, although at least one run clears it. The rest is undecided. */
+export function goals(run: Run): Goals {
+  const set = findings(run).flatMap((f) => {
+    if (f.id === 'goal') return [{ met: f.verdict === 'ahead', missed: f.verdict === 'behind', cleared: f.own.max > f.blind }];
+    if (f.id !== 'arm' || f.arm !== CONTROL) return [];
+    const few = f.own.n < 2 || f.other.n < 2;
+    return [{ met: f.verdict === 'ahead', missed: f.verdict !== 'ahead' && !few, cleared: f.own.max > f.other.max }];
+  });
+  return {
+    total: set.length, met: set.filter((g) => g.met).length, missed: set.filter((g) => g.missed).length,
+    narrow: set.filter((g) => g.missed && g.cleared).length,
+  };
+}
+
+export type Shown = 4 | 8;
+export type Level = { opened: number; own: Range; blind: number; verdict: Verdict };
+/** Model against blind search with the same work on both sides, for every budget measured on both. */
+export function levels(run: Run, shown: Shown): Level[] {
+  const blind = (shown === 8 ? run.blind_eight : run.blind) ?? {};
+  const mine = (run.arms[OWN] ?? []).map((r) => (shown === 8 ? r.eight : r.budgets) ?? {});
+  return Object.entries(blind)
+    .map(([k, b]) => ({ k, b: b.solved, v: mine.flatMap((m) => m[k]?.solved ?? []) }))
+    .filter(({ v }) => v.length > 0 && v.length === mine.length)
+    .map(({ k, b, v }): Level => {
+      const own = range(v);
+      return { opened: Number(k), own, blind: b, verdict: own.min > b ? 'ahead' : own.max < b ? 'behind' : 'open' };
+    })
+    .sort((a, b) => a.opened - b.opened);
+}
 
 /**
  * The opening task: solved at the end and not at birth, out of reach for the small blind budgets,
@@ -172,13 +200,13 @@ export function logAt(log: LogPoint[], spent: number, value: (p: LogPoint) => nu
 }
 
 /** Strand thickness 0..1 at every age, each strand scaled to its own largest value. */
-export function strands(run: Run): { invent: number[]; search: number[]; shorten: number[] } {
+export function strands(run: Run): { collect: number[]; search: number[]; shorten: number[] } {
   const at = (f: (p: LogPoint) => number) => {
     const v = run.ages.map((a) => logAt(run.log, a.spent, f));
     const top = Math.max(...v, 1e-9);
     return v.map((x) => x / top);
   };
-  return { invent: at((p) => p.fresh + p.invented), search: at((p) => p.rate), shorten: at((p) => p.shorter) };
+  return { collect: at((p) => p.fresh + p.detours), search: at((p) => p.rate), shorten: at((p) => p.shorter) };
 }
 
 /** Numbers of the first version, from docs/experiments.md (arm `selfplay`, solved with 32 attempts). */

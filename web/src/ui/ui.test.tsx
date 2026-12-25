@@ -6,6 +6,7 @@ import { WORDS, parse } from '../engine/lang';
 import { search, type Opened } from '../engine/search';
 import type { Request } from '../engine/worker';
 import { PHASES, frames, smooth, swing } from './braid';
+import { WORDS_DE, WORDS_EN } from './wordHelp';
 import { placesAt } from './useRace';
 
 /** Stands in for the worker. Blind search is the real one; the "model" opens the states of a script. */
@@ -276,25 +277,70 @@ describe('learning', () => {
 });
 
 describe('results', () => {
-  it('claims learning only when the data backs it', async () => {
+  const at = (s: number, seed: number) => ({ seed, curve: [[0, 0], [9, s]] as [number, number][], budgets: {} });
+  const headline = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+  it('claims self-teaching only when the data backs it', async () => {
     await open();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('versucht');
-    expect(screen.getByText(/einer reicht nicht für ein Ja/)).toBeTruthy();
+    expect(headline()).toContain('versucht');
     cleanup();
-    run.arms.braid!.push({ ...run.arms.braid![0]!, seed: 1 });
+    run.arms = { braid: [at(0.5, 0), at(0.6, 1)], nosearch: [at(0.2, 0), at(0.3, 1)] };
     await open();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ein Modell bringt sich selbst das Programmieren bei.');
-    expect(screen.getByText(/Alle 2 Läufe liegen darüber/)).toBeTruthy();
+    expect(headline()).toBe('Ein Modell lernt programmieren. Ganz von null.');
+    expect(screen.getByText(/Beide Läufe liegen darüber/)).toBeTruthy();
   });
 
-  it('says so when the goal is missed and when runs overlap', async () => {
-    const at = (s: number, seed: number) => ({ seed, curve: [[0, 0], [9, s]] as [number, number][], budgets: {} });
-    run.arms = { braid: [at(0.05, 0), at(0.09, 1)], nosearch: [at(0.06, 0), at(0.2, 1)] };
+  it('says so when goals are missed and the control is level', async () => {
+    run.arms = { braid: [at(0.38, 0), at(0.42, 1)], nosearch: [at(0.39, 0), at(0.42, 1)] };
     await open();
-    expect(screen.getByText(/Kein Lauf liegt darüber/)).toBeTruthy();
-    expect(screen.getByText(/keine Ersparnis/)).toBeTruthy();
-    expect(screen.getByText(/aber die Läufe überschneiden sich/)).toBeTruthy();
+    expect(headline()).toContain('lernt programmieren');
+    expect(screen.getByText(/Alle drei vorher gesetzten Ziele hat es verfehlt, eines davon knapp\./)).toBeTruthy();
+    expect(screen.getByText(/Nicht jeder Lauf liegt darüber, das vorher gesetzte Ziel ist verfehlt/)).toBeTruthy();
+    expect(screen.getByText(/Kein Lauf liegt darüber, das vorher gesetzte Ziel ist verfehlt/)).toBeTruthy();
+    expect(screen.getByText(/Ein Unterschied ist nicht messbar/)).toBeTruthy();
+    expect(screen.getByText(/hat nicht messbar geholfen/)).toBeTruthy();
     expect(screen.queryByText(/Vergleichslauf ohne Suche fehlt/)).toBeNull();
+  });
+
+  it('shows one table row per checkpoint although the runs saved a second apart', async () => {
+    const curve = (d: number) => [[0, 0.1], [129 + d, 0.2], [289 - d, 0.3]] as [number, number][];
+    run.arms = { braid: [{ seed: 0, curve: curve(0), budgets: {} }, { seed: 1, curve: curve(1), budgets: {} }] };
+    await open();
+    const chart = within(screen.getByTestId('overtime'));
+    fireEvent.click(chart.getByText('Als Tabelle'));
+    const rows = chart.getAllByRole('row').slice(1).map((r) => r.textContent);
+    expect(rows.slice(0, 3)).toEqual(['01010', '2 Min.2020', '5 Min.3030']);
+    expect(rows.join()).not.toContain('–');
+  });
+
+  it('describes all 41 words with a verb phrase in both languages', () => {
+    for (const w of WORDS) {
+      expect(WORDS_DE[w]).toMatch(/^\p{Ll}+t,? /u);
+      expect(WORDS_EN[w]).toMatch(/^[a-z]+s /);
+    }
+  });
+
+  it('shows no code link while nothing is published', async () => {
+    await open();
+    expect(screen.queryByRole('link', { name: 'Code' })).toBeNull();
+  });
+
+  it('switches the work chart between four and eight examples and discloses the second', async () => {
+    const b = (x: number, y: number, z: number) => ({ '50': { solved: x }, '500': { solved: y }, '5000': { solved: z } });
+    run.arms.braid![0] = { ...run.arms.braid![0]!, budgets: b(0.5, 0.6, 0.65), eight: b(0.55, 0.66, 0.83) };
+    run.blind_eight = b(0.1, 0.4, 0.7);
+    await open();
+    const chart = within(screen.getByTestId('overwork'));
+    fireEvent.click(chart.getByText('Als Tabelle'));
+    expect(text('reading')).toContain('Stures Durchprobieren liegt vorn bei 5.000 Stellen (65 gegen 70)');
+    expect(text('reading')).toContain('vorher festgelegte Messung');
+    expect(chart.queryByText('83')).toBeNull();
+    fireEvent.click(chart.getByText('8 Beispiele'));
+    expect(chart.getByText('83')).toBeTruthy();
+    expect(text('reading')).not.toContain('Durchprobieren liegt vorn');
+    expect(text('reading')).toContain('erst dazu, als die Ergebnisse mit vier Beispielen bekannt waren');
+    fireEvent.click(chart.getByText('4 Beispiele'));
+    expect(chart.getByText('65')).toBeTruthy();
   });
 
   it('draws the work chart from budgets once they exist', async () => {
