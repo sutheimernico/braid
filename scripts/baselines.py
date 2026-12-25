@@ -25,10 +25,10 @@ def search(i):
     return {"task": b.names[i], "prog": prog, "tried": tried, "right": right}
 
 
-def blind(k, rng):
-    """solved@k for uniformly random programs, length uniform 1..10."""
+def blind(k, rng, longest=MAX_PROG):
+    """solved@k for uniformly random programs, length uniform 1..longest."""
     n = len(b.names)
-    plen = rng.integers(1, MAX_PROG + 1, n * k).astype(np.int8)
+    plen = rng.integers(1, longest + 1, n * k).astype(np.int8)
     progs = rng.integers(0, N_WORDS, (n * k, MAX_PROG)).astype(np.int8)
     fits, right = b.judge(np.repeat(np.arange(n), k), progs, plen)
     fits, right = fits.reshape(n, k), right.reshape(n, k)
@@ -43,10 +43,14 @@ if __name__ == "__main__":
         "budget": BUDGET,
         "brute": rows,
         "blind": {k: float(np.mean([blind(k, rng) for _ in range(5)])) for k in (32, 2048)},
+        # Added after the review: guessing only short programs is the stronger blind baseline.
+        "blind_short": {
+            k: float(np.mean([blind(k, rng, 2) for _ in range(5)])) for k in (32, 2048)
+        },
     }
     Path("data").mkdir(exist_ok=True)
     Path("data/baselines.json").write_text(json.dumps(res, indent=1))
     found = [r for r in rows if r["right"]]
     print("brute force right:", len(found), "median tried:", np.median([r["tried"] for r in found]))
     print("unsolved or wrong:", [r["task"] for r in rows if not r["right"]])
-    print("blind:", res["blind"])
+    print("blind:", res["blind"], "at most 2 words:", res["blind_short"])

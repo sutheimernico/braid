@@ -1,7 +1,7 @@
 # braid: Project (Source of Truth)
 
-A 1.3 M parameter transformer that starts from random weights, invents its own programming tasks and
-teaches itself to solve them. Portfolio piece for AI/data roles. Honest framing: a small, fully
+A 360,000 parameter transformer that starts from random weights, invents its own programming tasks and
+learns to solve them. Portfolio piece for AI/data roles. Honest framing: a small, fully
 controlled experiment in self-improvement, not a general coding model.
 
 ## Vision & non-negotiables

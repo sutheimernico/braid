@@ -62,3 +62,28 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
   - Budget: 60 M units per run, for every arm.
   - Seeds: two for `selfplay` and `flood`, one for `random` and `nogate`. The machine is shared and
     allows six processes. With one seed, H2 and H4 can only be reported as indications, not as shown.
+- 2026-12-25 05:25, about 17 minutes into the main runs, at 4.7 to 5.2 M units: budget cut from 60 M to
+  40 M units for all six runs. Reason: time only. At the measured speed they would have finished after
+  the deadline. The author had looked at no
+  benchmark score of these runs after the untrained checkpoint; an independent reviewer had opened the
+  logs but reported no scores. The runs continued from their saved states; the remaining checkpoints follow the 40 M schedule.
+- 2026-12-25 05:30, during the main runs, after an independent review of code and claims. Nothing about
+  the runs was changed. Known limits of the design, written down before the results:
+  - `selfplay` differs from `random` and `flood` in the proposer and in learning from failed attempts.
+    `nogate` lacks the length limit, the duplicate check and the triviality check at once. H2, H3 and
+    H4 compare these bundles, not single parts.
+  - With two runs against two, complete separation happens by chance in one of three cases. A result
+    is worded as "speaks for" or "speaks against", not as confirmed or refuted.
+  - H5 uses two sampling seeds on one trained model.
+  - The ban on benchmark behaviours means equal output on all 48 probes. A few nearly equal programs can
+    pass and still score as right on the 20 benchmark examples. The export counts the affected tasks and
+    reports the score without them.
+  - The length limit rises by the solve rate on attempted tasks. `flood` attempts more brand-new tasks,
+    so it may unlock lengths later at equal ability.
+  - `nogate` stores duplicates and can fill its memory (300,000); checked after the runs.
+  - Added reference point: guessing programs of at most two words solves 5 % with 32 attempts and 18 %
+    with 2,048. The bar for H1 stays at the 14 % set beforehand; both are reported.
+  - Three tasks, not two, are known to be ambiguous (also "count numbers above the average").
+- 2026-12-25 05:49, at 8.1 to 8.9 M units: budget cut a second and last time, from 40 M to 30 M units for
+  all six runs, again for time only. The machine gave the runs less than half the expected speed. The
+  author had seen training logs (length limit, solve rate on own tasks) but no benchmark score.

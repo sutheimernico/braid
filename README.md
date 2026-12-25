@@ -26,22 +26,28 @@ One model plays two roles in a tiny language of 41 words that transforms lists o
 
 All arms get the same compute budget, counted in tokens through the model.
 
-| Arm | Where tasks come from |
-|---|---|
-| `selfplay` | the model invents them |
-| `random` | random programs, same number per iteration |
-| `flood` | random programs, 80 times as many (the ordinary synthetic-data recipe) |
-| `nogate` | self-play without the gate |
+| Arm | Where tasks come from | Learns from failed attempts | Gate and length limit |
+|---|---|---|---|
+| `selfplay` | the model invents them | yes | yes |
+| `random` | random programs, same number per iteration | no | yes |
+| `flood` | random programs, 80 times as many (the ordinary synthetic-data recipe) | no | yes |
+| `nogate` | the model invents them | yes | no, only crashes and test tasks are dropped |
 
-The test is 100 named tasks whose behaviours are banned from training in every arm. Hypotheses were
-written down before the main runs, and later changes are logged: [docs/experiments.md](docs/experiments.md).
+So `selfplay` differs from `random` and `flood` in two ways at once, and the comparison cannot tell
+which one matters.
+
+The test is 100 named tasks. Every arm bans programs that give the same output as one of them on all 48
+probe inputs. Nearly equal programs that differ only on rare inputs can still get in; the export counts
+them and also scores the runs without the affected tasks. Hypotheses were written down before the main
+runs, and later changes are logged: [docs/experiments.md](docs/experiments.md).
 
 Two reference points on the same 100 tasks:
 
-- Brute force, shortest program first, is right on 91 with up to 30 million programs per task. Search
+- Brute force, shortest program first, is right on 91, after trying up to 15 million programs. Search
   beats a small model here. The question is how much a model can learn without data, not whether it is
   the best way to solve these tasks.
-- Blind guessing solves 1.2 % with 32 attempts and 14 % with 2,048.
+- Blind guessing solves 1.2 % with 32 attempts and 14 % with 2,048. Guessing only programs of one or two
+  words does better: 5 % and 18 %.
 
 ## Run it
 
@@ -52,7 +58,7 @@ uv sync
 uv run pytest -q
 OMP_NUM_THREADS=1 uv run python scripts/train.py selfplay --seed 0 --budget 5e6 --threads 1 --out runs/try
 
-uv run python scripts/export_web.py runs/try --arms runs/try
+uv run python scripts/export_web.py runs/try
 npm --prefix web install
 npm --prefix web run dev
 ```
@@ -64,7 +70,7 @@ exported from PyTorch.
 
 - The language is tiny: programs have at most 10 words, lists hold small integers.
 - This is a controlled experiment in self-improvement, not a general coding model.
-- Two of the 100 tasks stay ambiguous with four examples and are kept.
+- At least three of the 100 tasks stay ambiguous with four examples and are kept.
 
 ## Related work
 
