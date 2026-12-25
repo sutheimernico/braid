@@ -87,3 +87,7 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
 - 2026-12-25 05:49, at 8.1 to 8.9 M units: budget cut a second and last time, from 40 M to 30 M units for
   all six runs, again for time only. The machine gave the runs less than half the expected speed. The
   author had seen training logs (length limit, solve rate on own tasks) but no benchmark score.
+- 2026-12-25: the laptop was put to sleep from 06:06 to 11:33. The runs were stopped at 11:34, at 14.4 to
+  15.6 M units, and continued from their saved states with the settings and the 30 M budget unchanged,
+  at lower CPU load. The benchmark curves up to 14 M units were looked at during this stop. Wall-clock
+  times in the logs are therefore not comparable with an undisturbed run.
