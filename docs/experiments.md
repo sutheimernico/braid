@@ -49,3 +49,16 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
   would hardly have been used. Now the curriculum sets the length and the proposer only chooses the
   words: lengths are uniform from 1 to the current limit, for every gated arm, random proposals
   included. `nogate` keeps free lengths.
+- 2026-12-25 05:08, **final settings, fixed before the main runs.** Second pilot (6 variants, 10 minutes
+  each, dev set only): `batch` 128 was the only self-play setting to unlock length 3 (690 known
+  behaviours after 4.7 M units, against about 40 for the other four). Differences between learning
+  rates were small. Dev scores (at most 2.7 % solved@8) are too low to rank settings, so the choice
+  rests on progress of the curriculum.
+  - Model: `dim` 96, 3 layers, `ff` 256 instead of `dim` 128, 4 layers. Reason: in the first pilot it
+    got through about twice the compute units in the same time. The planned 1.29 M parameter model was
+    dropped earlier for the same reason.
+  - `batch` = `invent_batch` = 128, `muon_lr` 0.02, `lr` 0.003, `ready` 0.15. The rest are the defaults
+    in `loop.Hyper`.
+  - Budget: 60 M units per run, for every arm.
+  - Seeds: two for `selfplay` and `flood`, one for `random` and `nogate`. The machine is shared and
+    allows six processes. With one seed, H2 and H4 can only be reported as indications, not as shown.
