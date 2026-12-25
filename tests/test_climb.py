@@ -10,7 +10,8 @@ from braid.evaluate import Bench
 from braid.gate import pack, random_inputs
 from braid.lang import MAX_PROG, WORDS, parse, run
 from braid.policy import Policy, PolicyConfig
-from braid.search import solve_many
+from braid.search import score, solve_many
+from braid.vm import run_batch
 
 TINY = PolicyConfig(dim=32, layers=1, heads=2, ff=32, val=8)
 
@@ -111,3 +112,17 @@ def test_a_saved_run_continues_exactly(tmp_path):
     assert a == b
     pairs = zip(c.model.parameters(), twin.model.parameters(), strict=True)
     assert all(torch.equal(p, q) for p, q in pairs)
+
+
+def test_more_examples_reject_lucky_programs_and_leave_the_rest_alone():
+    b = Bench.dev()
+    four, eight = (score(None, b, 50, shown=n)["rows"] for n in (4, 8))
+    lucky = [i for i, r in enumerate(four) if r["fits"] and not r["right"]]
+    assert sum(eight[i]["right"] for i in lucky) > 0
+    for i, (p, q) in enumerate(zip(four, eight, strict=True)):
+        if p["right"]:
+            assert p == q
+        if q["fits"]:
+            prog, n = pack([q["prog"]])
+            out, m = run_batch(prog, n, b.x[i, :8], b.xn[i, :8])
+            assert (m[0] == b.yn[i, :8]).all() and (out[0] == b.y[i, :8]).all()

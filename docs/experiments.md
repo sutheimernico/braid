@@ -159,3 +159,25 @@ so that pauses and a throttled laptop change nothing. Search during checkpoints 
 one per value, 2 layers, batch 512. **Seen beforehand:** benchmark scores of one development run of 36 seconds
 (28 to 31 %, below blind search). They led to one look at which lengths failed (3 words and more), and learning from detours was
 added after that look. No benchmark score of any other run was seen.
+
+## Follow-up on the search, written down before it ran (2026-12-25, 17:43)
+
+Seen at this point: benchmark scores of all four finished runs at 10, 50 and 500 opened states, and the list of missed tasks. The lead
+over blind search shrinks from 50 to 500 states. Suspected cause: the policy is too sure of itself, so one badly rated word
+puts a good path out of reach.
+
+**Change.** No new training. The ratings are mixed with a share of blind guessing: `p' = (1 - doubt) p + doubt / 41`.
+**Choice.** `doubt` from 0, 0.05, 0.15, 0.3, 0.5, by the mean over all four runs and over 50 and 500 opened states on the 150
+tuning tasks; the smaller value wins a tie. The chosen value is then scored on the benchmark once, at all budgets.
+**Status.** Exploratory: it was prompted by benchmark results. H6 to H8 are judged with `doubt` 0, as registered.
+
+## Second follow-up, written down before its benchmark run (2026-12-25, 17:50)
+
+**Seen on the tuning tasks.** `doubt` does not help (largest mean at 0 to 0.05, so 0 stays). With 500 opened states `braid` 1 finds
+a program that fits all four shown examples on 150 of 150 tasks, blind search on 130. The remaining misses are programs that fit by luck:
+four examples do not settle the question.
+
+**Measurement.** The same trained models and the same search, but eight shown examples. The network still sees four; the other
+four only reject programs that fit those by luck, and the search goes on. Blind search gets the same eight. Right still means right on
+all 20. Nothing to tune; all four runs and blind search are scored once at 50, 500 and 5,000 opened states.
+**Status.** Exploratory, it does not replace H6 to H8.

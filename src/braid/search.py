@@ -15,6 +15,7 @@ import torch
 
 from . import state as S
 from .lang import MAX_PROG, N_WORDS
+from .vm import run_batch
 
 
 @dataclass
@@ -25,10 +26,16 @@ class Found:
     tree: Tree | None = None
 
 
+def fits(prog, x, xn, y, yn) -> bool:
+    out, n = run_batch(np.array([prog]), [len(prog)], x, xn)
+    return bool((n[0] == yn).all() and (out[0] == y).all())
+
+
 class Tree:
     """The search on one task: a queue of reached states, most likely path first."""
 
-    def __init__(self, x, xn, y, yn, max_len: int):
+    def __init__(self, x, xn, y, yn, max_len: int, more=None):
+        self.more = more  # further shown examples (x, xn, y, yn): the network never sees them
         self.y, self.yn, self.max_len = y, yn, max_len
         self.states, self.path = [S.start(x[None], xn[None])[0]], [()]
         self.heap, self.seen, self.opened = [(0.0, 0)], set(), 0
@@ -48,24 +55,34 @@ class Tree:
         ids = [i for _, i in got]
         out, parent, op, h, hit = S.expand(np.stack([self.states[i] for i in ids]), self.y, self.yn)
         cost = np.array([c for c, _ in got])[parent] - logp[parent, op]
-        if hit.any():
-            j = min(np.flatnonzero(hit), key=lambda j: cost[j])
-            self.prog = [*self.path[ids[parent[j]]], int(op[j])]
-            return
+        for j in sorted(np.flatnonzero(hit), key=lambda j: cost[j]):
+            prog = [*self.path[ids[parent[j]]], int(op[j])]
+            if self.more is None or fits(prog, *self.more):
+                self.prog = prog
+                return
         for j, k in enumerate(h.tolist()):
             p = self.path[ids[parent[j]]]
             if k in self.seen or len(p) + 1 >= self.max_len:
                 continue
             self.seen.add(k)
-            self.states.append(out[j])
+            self.states.append(out[j].copy())  # a view would keep every dropped state in memory
             self.path.append((*p, int(op[j])))
             heapq.heappush(self.heap, (float(cost[j]), len(self.states) - 1))
 
 
 @torch.inference_mode()
-def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: int = MAX_PROG):
-    """Search n tasks side by side. x [n, 4, 6], y [n, 4, 8]. `model` None means no guidance."""
-    trees = [Tree(x[i], xn[i], y[i], yn[i], max_len) for i in range(len(x))]
+def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: int = MAX_PROG,
+               doubt: float = 0.0):  # fmt: skip
+    """Search n tasks side by side. x [n, 4, 6], y [n, 4, 8]. `model` None means no guidance.
+
+    `doubt` is the share of blind guessing mixed into the ratings: it caps what one word can cost.
+    Examples beyond the first four only reject programs that fit those four by luck.
+    """
+    k = S.K
+    rest = [a[:, k:] for a in (x, xn, y, yn)]
+    more = [tuple(a[i] for a in rest) if x.shape[1] > k else None for i in range(len(x))]
+    x, xn, y, yn = x[:, :k], xn[:, :k], y[:, :k], yn[:, :k]
+    trees = [Tree(x[i], xn[i], y[i], yn[i], max_len, more[i]) for i in range(len(x))]
     live = trees
     while live := [t for t in live if t.prog is None and t.heap and t.opened < opened]:
         got = [t.take(min(width, opened - t.opened)) for t in live]
@@ -78,18 +95,22 @@ def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: 
             goal_n = np.repeat(np.stack([t.yn for t in live]), n, 0)
             kind, vals = S.features(states, goal, goal_n)
             logp = model(torch.from_numpy(kind), torch.from_numpy(vals))[0].log_softmax(-1).numpy()
+            if doubt:
+                logp = np.log((1 - doubt) * np.exp(logp) + doubt / N_WORDS)
         for t, g, p in zip(live, got, np.split(logp, np.cumsum(n)[:-1]), strict=True):
             t.grow(g, p)
     return [Found(t.prog, t.opened, t.opened * N_WORDS, t) for t in trees]
 
 
-def score(model, bench, opened: int = 100, width: int = 1) -> dict:
+def score(model, bench, opened: int = 100, width: int = 1, doubt: float = 0.0,
+          shown: int = S.K) -> dict:  # fmt: skip
     """The first program that fits the shown examples must also be right on the hidden ones."""
-    k, rows = S.K, []
-    for a in range(0, len(bench.names), 25):
-        i = np.arange(a, min(a + 25, len(bench.names)))
+    k, rows = shown, []
+    group = 25 if opened <= 500 else 5  # a tree of 5,000 opened states takes over 100 MB
+    for a in range(0, len(bench.names), group):
+        i = np.arange(a, min(a + group, len(bench.names)))
         found = solve_many(model, bench.x[i, :k], bench.xn[i, :k], bench.y[i, :k], bench.yn[i, :k],
-                           opened, width)  # fmt: skip
+                           opened, width, doubt=doubt)  # fmt: skip
         for j, f in zip(i, found, strict=True):
             p = np.zeros((1, MAX_PROG), np.int8)
             if f.prog:
