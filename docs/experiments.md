@@ -91,3 +91,35 @@ A difference counts as shown only if the seeds do not overlap; otherwise it is r
   15.6 M units, and continued from their saved states with the settings and the 30 M budget unchanged,
   at lower CPU load. The benchmark curves up to 14 M units were looked at during this stop. Wall-clock
   times in the logs are therefore not comparable with an undisturbed run.
+- 2026-12-25 12:25: the runs were stopped once more, for lack of memory, at 27 to 29 M units and
+  continued from their saved states. In `nogate` the memory filled up (300,000) at 26.1 M units; from
+  then on it trained on a fixed store.
+
+## Results (2026-12-25)
+
+Budget 30 M units per run, 360,288 parameters. Last checkpoint, benchmark of 100 tasks.
+
+| Run | solved@32 | pass@1 | Length limit at the end | Known behaviours |
+|---|---|---|---|---|
+| `selfplay` 0 | 6 % | 0 % | 3 | 1,186 |
+| `selfplay` 1 | 7 % | 1 % | 3 | 1,125 |
+| `flood` 0 | 8 % | 0 % | 3 | 1,252 |
+| `flood` 1 | 2 % | 0 % | 4 | 1,720 |
+| `random` 0 | 6 % | 0 % | 5 | 862 |
+| `nogate` 0 | 2 % | 0 % | none | 300,000 stored, duplicates included |
+
+- **H1 not reached.** 6 and 7 % against a bar of 14 %. Better than blind guessing with the same 32
+  attempts (1.2 %), about level with guessing programs of one or two words (5 %).
+- **H2 open.** One `random` run, 6 %.
+- **H3 open.** 6 to 7 % against 2 to 8 %: the runs overlap.
+- **H4 open.** 2 % without gate and limit, but only one run.
+- Scores move by several points from one checkpoint to the next (`selfplay` 1 went 10, 8, 5, 3, 7), so
+  single values mean little.
+- Nearly equal programs reached training for 5 tasks in `selfplay` and `flood` and 3 in `random`. Without
+  them the scores are 5/95, 6/95, 6/95, 2/95, 6/97 and 2/100.
+
+**What went wrong, looked at afterwards.** The model does use the examples: with its own examples
+`selfplay` 0 loses 1.1 nats per token on known programs, with those of another task 3.4. But it stayed
+at three words, because its solve rate there reached 13 % and the limit asks for 15 %. So it spent most
+of its budget on the same 1,200 or so tasks, while 56 of the 100 benchmark tasks were written with four
+words or more. Not tested: whether a softer limit, more compute or both would change the outcome.

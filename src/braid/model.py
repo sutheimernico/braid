@@ -84,7 +84,7 @@ class Braid(nn.Module):
         return self.norm(x)
 
     def loss(self, ids, tgt, weight=None):
-        """Mean over sequences of the summed token loss, optionally weighted per sequence."""
+        """Mean token loss, optionally weighted per sequence."""
         rows, cols = (tgt >= 0).nonzero(as_tuple=True)
         logits = self.head(self(ids)[rows, cols])
         ce = F.cross_entropy(logits, tgt[rows, cols], reduction="none")

@@ -23,8 +23,17 @@ DATA = ROOT / "web/public/data"
 FIX = ROOT / "web/src/engine/fixtures.json"
 
 
+STANDBY = 19_627  # seconds the laptop slept during the main runs, see docs/experiments.md
+
+
 def read(run_dir: Path):
     rows = [json.loads(x) for x in (run_dir / "log.jsonl").read_text().splitlines()]
+    timed, slept = [r for r in rows if "seconds" in r], 0
+    raw = [r["seconds"] for r in timed]
+    for i, r in enumerate(timed):
+        if i and raw[i] - raw[i - 1] > STANDBY:
+            slept = STANDBY  # the clock kept running, the training did not
+        r["seconds"] -= slept
     return [r for r in rows if "it" in r and "eval" not in r], [r for r in rows if "eval" in r]
 
 

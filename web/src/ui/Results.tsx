@@ -24,6 +24,7 @@ export function Results({ onTask }: { onTask: (i: number) => void }) {
         <h2 id="results-title">{t.results.title}</h2>
         <p className="big">{t.results.lead(own, blind)}</p>
         <p>{t.results.brute(Math.round(bruteSolved(run) * 100), budget)} {t.results.lost(never.tasks.length, never.brute)}</p>
+        <p>{t.results.reach(run.ages[run.ages.length - 1]!.cap)}</p>
       </div>
       <CurveChart metric={metric} onMetric={setMetric} />
       {Object.keys(run.arms).length < 2 && <p className="none">{t.results.noArms}</p>}
@@ -34,7 +35,7 @@ export function Results({ onTask }: { onTask: (i: number) => void }) {
             const o = outcome(f);
             const { claim, result } = t.finding(f);
             return (
-              <div key={f.id} className={o === 'missed' ? 'open' : o}>
+              <div key={f.id} className={o === 'missed' ? 'no' : o}>
                 <dt>{claim}</dt>
                 <dd className="mark">{t.results.outcome[o]}</dd>
                 <dd>{result}</dd>

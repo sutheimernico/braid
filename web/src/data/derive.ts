@@ -90,7 +90,7 @@ export function openingTask(run: Run): number {
     if (!last.tries[i]) return;
     const first = run.ages.findIndex((a) => a.tries[i]);
     const words = last.answers[i]?.split(' ').length ?? 0;
-    const s = (words >= 3 ? 10 : words * 2) - Math.abs(first - mid) - last.tries[i]! / 8 - (first === 0 ? 50 : 0);
+    const s = (words >= 3 ? 10 : words * 2) - Math.abs(first - mid) - last.tries[i]! / 2 - (first === 0 ? 50 : 0);
     if (s > score) [best, score] = [i, s];
   });
   return best;

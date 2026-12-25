@@ -4,9 +4,21 @@ A small transformer that starts from random weights, invents its own programming
 from its attempts to solve them. No training data, no pretrained model, no human examples: the only
 teacher is an interpreter that runs programs. Everything trains on a laptop CPU.
 
-<!-- RESULTS: filled from runs/ after the pre-registered experiment -->
-**Status:** the main experiment has not finished yet; results will be added here, including the
-hypotheses that fail.
+## Result so far: it learns, but not enough
+
+| Arm | Tasks solved with 32 attempts, of 100 |
+|---|---|
+| `selfplay` (2 runs) | 6 and 7 |
+| `flood` (2 runs) | 8 and 2 |
+| `random` (1 run) | 6 |
+| `nogate` (1 run) | 2 |
+| blind guessing, any length | 1.2 |
+| blind guessing, one or two words | 5 |
+
+The bar set before the runs was 14 %, and self-play missed it. The comparisons between the arms stay
+open: the runs overlap, or there is only one. The likely cause is the length limit. The model does read
+the examples, but it got stuck at three-word programs and kept practising the same 1,200 or so tasks.
+Details, including every change made along the way: [docs/experiments.md](docs/experiments.md).
 
 ## How it works
 
