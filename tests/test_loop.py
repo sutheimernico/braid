@@ -1,11 +1,14 @@
+import json
+
 import numpy as np
+import pytest
 import torch
 
 from braid import bench
 from braid.evaluate import Bench
 from braid.gate import Gate, pack
 from braid.lang import parse
-from braid.loop import ARMS, Hyper, Loop, Memory, frontier
+from braid.loop import ARMS, Hyper, Loop, Memory, frontier, train
 from braid.model import Config
 
 CFG = Config(dim=32, layers=1, heads=2, ff=64)
@@ -108,3 +111,28 @@ def test_bench_judges_reference_programs_as_correct():
     fits, right = b.judge(np.arange(100), np.roll(progs, 1, 0), np.roll(plen, 1))
     assert right.sum() <= 2
     assert torch.is_grad_enabled()
+
+
+def test_an_interrupted_run_continues_exactly(tmp_path):
+    def go(out, evaluate, **kw):
+        return train("selfplay", ARMS["selfplay"], 5, 150_000, out, 4, CFG, H, evaluate, **kw)
+
+    calls = []
+
+    def crash(_model):
+        calls.append(1)
+        if len(calls) == 4:
+            raise KeyboardInterrupt
+        return {}
+
+    whole = go(tmp_path / "a", lambda _m: {})
+    with pytest.raises(KeyboardInterrupt):
+        go(tmp_path / "b", crash, save_every=0)
+    resumed = go(tmp_path / "b", lambda _m: {})
+    assert resumed.it == whole.it and resumed.mem.n == whole.mem.n
+    for a, b in zip(whole.model.parameters(), resumed.model.parameters(), strict=True):
+        assert torch.equal(a, b)
+    logs = [(tmp_path / d / "log.jsonl").read_text().splitlines() for d in "ab"]
+    steps = [[x for x in map(json.loads, rows) if "eval" not in x] for rows in logs]
+    assert steps[0] == steps[1] and len(logs[0]) == len(logs[1])
+    assert not (tmp_path / "b" / "state.pt").exists()

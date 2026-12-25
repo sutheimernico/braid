@@ -53,9 +53,12 @@ class Bench:
         rows = np.arange(len(self.names)) if rows is None else np.asarray(rows)
         state = torch.get_rng_state()
         torch.manual_seed(seed)
-        prompts = [self.prompts[i] for i in rows]
-        g, gn = model.sample(prompts, 1, greedy=True)
-        s, sn = model.sample(prompts, k)
+        # A few tasks at a time: the cache of all 100 x 32 sequences would take over a gigabyte.
+        chunks = [[self.prompts[i] for i in rows[j : j + 10]] for j in range(0, len(rows), 10)]
+        greedy_out = [model.sample(c, 1, greedy=True) for c in chunks]
+        sampled = [model.sample(c, k) for c in chunks]
+        g, gn = (np.concatenate(a) for a in zip(*greedy_out, strict=True))
+        s, sn = (np.concatenate(a) for a in zip(*sampled, strict=True))
         torch.set_rng_state(state)  # evaluating must not change the training run
         _, greedy = self.judge(rows, g, gn)
         fits, right = self.judge(np.repeat(rows, k), s, sn)

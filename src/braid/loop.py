@@ -283,17 +283,32 @@ def load(path: Path) -> tuple[Braid, dict]:
 
 
 def train(name: str, arm: Arm, seed: int, budget: int, out: Path, evals: int = 16, cfg=None,
-          h=None, evaluate=None):  # fmt: skip
-    """Run one arm until `budget` compute units are spent, checkpointing on a fixed schedule."""
+          h=None, evaluate=None, save_every: float = 300):  # fmt: skip
+    """Run one arm until `budget` compute units are spent, checkpointing on a fixed schedule.
+
+    The full state is written every `save_every` seconds. Calling `train` again with the same
+    arguments continues an interrupted run exactly where that state was taken.
+    """
     out.mkdir(parents=True, exist_ok=True)
-    loop = Loop(arm, seed, cfg, h)
-    meta = dict(name=name, arm=asdict(arm), seed=seed, budget=budget, params=loop.model.n_params(),
-                config=loop.model.config(), hyper=asdict(loop.h))  # fmt: skip
-    (out / "meta.json").write_text(json.dumps(meta, indent=1))
+    state, logfile = out / "state.pt", out / "log.jsonl"
     # Early checkpoints are dense: most of the interesting change happens at the start.
     marks = [int(budget * (i / evals) ** 2) for i in range(evals + 1)]
-    t0 = time.time()
-    with (out / "log.jsonl").open("w") as f:
+    loop, spent = Loop(arm, seed, cfg, h), 0.0
+    meta = dict(name=name, arm=asdict(arm), seed=seed, budget=budget, params=loop.model.n_params(),
+                config=loop.model.config(), hyper=asdict(loop.h))  # fmt: skip
+    if state.exists():
+        if json.loads((out / "meta.json").read_text()) != meta:
+            raise ValueError(f"{out} holds an unfinished run with other settings")
+        d = torch.load(state, weights_only=False)  # our own file, includes optimizer and memory
+        loop, marks, spent = d["loop"], d["marks"], d["seconds"]
+        torch.set_rng_state(d["rng"])
+        with logfile.open("r+") as f:
+            f.truncate(d["log_bytes"])
+    else:
+        (out / "meta.json").write_text(json.dumps(meta, indent=1))
+        logfile.write_text("")
+    t0 = saved = time.time()
+    with logfile.open("a") as f:
         while marks:
             if loop.compute >= marks[0]:
                 while marks and loop.compute >= marks[0]:
@@ -301,7 +316,7 @@ def train(name: str, arm: Arm, seed: int, budget: int, out: Path, evals: int = 1
                 save(loop, out / f"ckpt_{loop.it:06d}.pt")
                 if evaluate:
                     row = {"eval": evaluate(loop.model), "it": loop.it, "compute": loop.compute,
-                           "seconds": round(time.time() - t0)}  # fmt: skip
+                           "seconds": round(spent + time.time() - t0)}  # fmt: skip
                     f.write(json.dumps(row) + "\n")
                     f.flush()
                 if not marks:
@@ -309,7 +324,16 @@ def train(name: str, arm: Arm, seed: int, budget: int, out: Path, evals: int = 1
             # Constant, then linear to a tenth over the last 40 % of the budget.
             loop.decay = min(1.0, 1 - 0.9 * (loop.compute / budget - 0.6) / 0.4)
             f.write(json.dumps(loop.step()) + "\n")
+            if time.time() - saved >= save_every:
+                f.flush()
+                tmp = out / "state.tmp"
+                torch.save({"loop": loop, "marks": marks, "rng": torch.get_rng_state(),
+                            "seconds": spent + time.time() - t0,
+                            "log_bytes": logfile.stat().st_size}, tmp)  # fmt: skip
+                tmp.replace(state)  # never leave a half-written state behind
+                saved = time.time()
     mem = loop.mem
     np.savez_compressed(out / "memory.npz", progs=mem.progs[: mem.n], plen=mem.plen[: mem.n],
                         rate=mem.rate[: mem.n], born=mem.born[: mem.n])  # fmt: skip
+    state.unlink(missing_ok=True)
     return loop

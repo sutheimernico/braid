@@ -11,15 +11,14 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+SMALL = {"dim": 96, "heads": 4, "layers": 3, "ff": 256}
 VARIANTS = {
     "base": ("selfplay", {}, {}),
-    "ready15": ("selfplay", {}, {"ready": 0.15}),
-    "muon20": ("selfplay", {}, {"muon_lr": 2e-2, "lr": 3e-3}),
-    "batch128": ("selfplay", {}, {"batch": 128, "invent_batch": 128}),
-    "steps4": ("selfplay", {}, {"steps": 4}),
-    "small": ("selfplay", {"dim": 96, "heads": 4, "layers": 3, "ff": 256}, {}),
-    "large": ("selfplay", {"dim": 160, "heads": 5, "layers": 4, "ff": 432}, {}),
-    "flood": ("flood", {}, {}),
+    "small": ("selfplay", SMALL, {}),
+    "small-ready15": ("selfplay", SMALL, {"ready": 0.15}),
+    "small-muon20": ("selfplay", SMALL, {"muon_lr": 2e-2, "lr": 3e-3}),
+    "small-batch128": ("selfplay", SMALL, {"batch": 128, "invent_batch": 128}),
+    "small-flood": ("flood", SMALL, {}),
 }
 
 
@@ -33,13 +32,13 @@ def run(name: str, minutes: float) -> None:
 
     arm, cfg, hyper = VARIANTS[name]
     loop = Loop(ARMS[arm], 100, replace(Config(), **cfg), replace(Hyper(), **hyper))
-    dev, t0, mark = Bench.dev(), time.time(), 0.0
+    dev, t0, mark = Bench.dev(), time.time(), 240.0
     with Path(f"runs/pilot/{name}.jsonl").open("w") as f:
         while time.time() - t0 < minutes * 60:
             log = loop.step()
             if time.time() - t0 >= mark:
-                mark += 120
-                s = dev.score(loop.model, 16)
+                mark += 240
+                s = dev.score(loop.model, 8)
                 by = [sum(t > 0 for t in s["tasks"][i : i + 50]) / 50 for i in (0, 50, 100)]
                 row = dict(name=name, sec=round(time.time() - t0), it=loop.it, cap=loop.cap,
                            cu=round(loop.compute / 1e6, 1), known=loop.mem.n, by_length=by,
