@@ -16,7 +16,7 @@ for d in map(Path, sys.argv[1:]):
     res = dict(round=info["round"], looks=info["looks"])
     for name, b in (("bench", Bench()), ("dev", Bench.dev())):
         res[name] = {}
-        for n in (10, 50, 200, 800):
+        for n in (10, 50, 500, 5000):
             r = score(model, b, n)
             res[name][str(n)] = dict(solved=r["solved"], tasks=[int(x["right"]) for x in r["rows"]])
             print(d.name, name, n, r["solved"], flush=True)

@@ -118,7 +118,7 @@ if __name__ == "__main__":
         )  # fmt: skip
     blind = json.loads((ROOT / "data/blind.json").read_text())
     res = dict(
-        note=a.note, params=cfg["params"], minutes=cfg["minutes"], opened=50, words=N_WORDS,
+        note=a.note, params=cfg["params"], minutes=cfg["minutes"], opened=50, width=1, words=N_WORDS,
         manifest=manifest, ages=ages, arms=arms, log=thin(steps), shortcuts=shortcuts(steps),
         tasks=[
             dict(name=r["name"], examples=[
