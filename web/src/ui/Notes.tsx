@@ -11,7 +11,9 @@ const PAPERS = [
 
 export function Notes() {
   const { t, run } = usePage();
+  const shown = Object.values(run.arms)[0]!.find((r) => r.seed === run.seed);
   const items = t.notes.items({
+    near: shown?.near.length ?? 0, clean: shown?.solved_clean ?? 0,
     params: run.params.toLocaleString(t.locale), k: run.k, hero: run.seed, seeds: Object.values(run.arms)[0]!.length,
   });
   return (

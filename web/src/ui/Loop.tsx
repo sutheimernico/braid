@@ -35,6 +35,7 @@ export function Loop() {
         <li className="m-invent">
           <h3>{t.loop.invent}</h3>
           <p>{t.loop.inventNote(progs.length)}</p>
+          <p>{t.loop.capNote(a.cap)}<Info what={t.loop.capNote(a.cap)}>{t.loop.capInfo}</Info></p>
           <ul className="inventions" data-testid="inventions">
             {progs.map((p, i) => {
               const fate = fates[i]!;

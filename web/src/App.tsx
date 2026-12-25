@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { openingTask } from './data/derive';
+import { openingTask, worked } from './data/derive';
 import type { Run } from './data/types';
 import { PageContext, STRINGS, useReducedMotion, type Ctx } from './ui/context';
 import { Dreams } from './ui/Dreams';
@@ -24,14 +24,15 @@ export function App() {
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
   const t = STRINGS[lang];
+  const title = run && worked(run) ? t.title : t.titleTry; // no claim before the data backs it
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = `braid: ${t.title}`;
+    document.title = `Braid: ${title}`;
     try {
       localStorage.setItem('braid-lang', lang);
     } catch { /* see savedLang */ }
-  }, [lang, t]);
+  }, [lang, title]);
 
   useEffect(() => {
     let live = true;
@@ -56,7 +57,7 @@ export function App() {
       </nav>
       {run ? <Page run={run} lang={lang} /> : (
         <main className="wide wait" role={failed ? 'alert' : 'status'}>
-          <h1>{t.title}</h1>
+          <h1>{title}</h1>
           <p>{failed ? t.loadError : t.loading}</p>
           {failed && <button className="act" onClick={() => { setFailed(false); setRound((r) => r + 1); }}>{t.retry}</button>}
         </main>
@@ -81,7 +82,7 @@ function Page({ run, lang }: { run: Run; lang: Lang }) {
         <Hero choice={choice} onChoose={setChoice} />
         <Loop />
         <Results onTask={tryTask} />
-        {run.dreams && <Dreams data={run.dreams} />}
+        {run.dreams?.failed ? <Dreams data={run.dreams} /> : null}
       </main>
       <Notes />
     </PageContext.Provider>

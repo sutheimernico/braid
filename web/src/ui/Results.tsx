@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { bruteSolved, finals, findings, neverSolved, type Finding, type Metric } from '../data/derive';
+import { bruteSolved, bruteTries, finals, findings, neverSolved, type Finding, type Metric } from '../data/derive';
 import { AgeSlider, Info, usePage } from './context';
 import { CurveChart } from './CurveChart';
 import { taskName } from './taskNames';
 
-const outcome = (f: Finding): 'yes' | 'no' | 'open' => {
+const outcome = (f: Finding): 'yes' | 'no' | 'open' | 'missed' => {
   const v = f.id === 'H5' ? f.score.verdict : f.verdict;
-  return v === 'ahead' ? 'yes' : v === 'behind' ? 'no' : 'open';
+  return v === 'ahead' ? 'yes' : v === 'behind' ? 'no' : v;
 };
 
 export function Results({ onTask }: { onTask: (i: number) => void }) {
@@ -15,7 +15,7 @@ export function Results({ onTask }: { onTask: (i: number) => void }) {
   const own = useMemo(() => finals(Object.values(run.arms)[0]!), [run]);
   const never = useMemo(() => neverSolved(run), [run]);
   const blind = run.baselines.blind[String(run.k)] ?? 0;
-  const budget = `${(run.baselines.budget / 1e6).toLocaleString(t.locale)} ${t.results.million}`;
+  const budget = `${(bruteTries(run) / 1e6).toLocaleString(t.locale, { maximumFractionDigits: 0 })} ${t.results.million}`;
   const list = useMemo(() => findings(run), [run]);
 
   return (
@@ -34,7 +34,7 @@ export function Results({ onTask }: { onTask: (i: number) => void }) {
             const o = outcome(f);
             const { claim, result } = t.finding(f);
             return (
-              <div key={f.id} className={o}>
+              <div key={f.id} className={o === 'missed' ? 'open' : o}>
                 <dt>{claim}</dt>
                 <dd className="mark">{t.results.outcome[o]}</dd>
                 <dd>{result}</dd>

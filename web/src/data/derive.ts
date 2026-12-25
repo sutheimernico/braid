@@ -36,7 +36,7 @@ export function dreamScore(d: Dreams): DreamScore {
 }
 
 export type Finding =
-  | { id: 'H1'; own: Range; blind: number; many: { k: number; v: number }; verdict: Verdict }
+  | { id: 'H1'; own: Range; blind: number; many: { k: number; v: number }; short: number; verdict: Verdict | 'missed' }
   | { id: 'H2' | 'H3' | 'H4'; own: Range; other: Range; verdict: Verdict }
   | { id: 'H5'; score: DreamScore };
 
@@ -50,7 +50,7 @@ export function findings(run: Run): Finding[] {
     // "Well above" was not given a number beforehand. The strict reading used here: every seed also
     // beats blind sampling with the largest number of attempts measured.
     const many = Object.entries(run.baselines.blind).map(([k, v]) => ({ k: Number(k), v })).reduce((a, b) => (b.k > a.k ? b : a));
-    out.push({ id: 'H1', own, blind, many, verdict: own.n < 2 ? 'open' : own.min > many.v ? 'ahead' : own.max <= blind ? 'behind' : 'open' });
+    out.push({ id: 'H1', own, blind, many, short: run.baselines.blind_short[String(many.k)] ?? 0, verdict: own.n < 2 ? 'open' : own.min > many.v ? 'ahead' : 'missed' });
     for (const [id, arm] of [['H2', 'random'], ['H3', 'flood'], ['H4', 'nogate']] as const) {
       const runs = run.arms[arm];
       if (!runs) continue;
@@ -58,14 +58,20 @@ export function findings(run: Run): Finding[] {
       out.push({ id, own, other, verdict: compare(own, other) });
     }
   }
-  if (run.dreams) out.push({ id: 'H5', score: dreamScore(run.dreams) });
+  if (run.dreams?.failed) out.push({ id: 'H5', score: dreamScore(run.dreams) });
   return out;
 }
+
+/** The main claim may only stand in the headline when every run cleared the bar set beforehand. */
+export const worked = (run: Run): boolean => findings(run).some((f) => f.id === 'H1' && f.verdict === 'ahead');
+
+/** Most programs plain search had to try for a task it got right. */
+export const bruteTries = (run: Run): number => Math.max(0, ...run.baselines.brute.filter((b) => b.right).map((b) => b.tried));
 
 export const bruteSolved = (run: Run): number =>
   run.baselines.brute.filter((b) => b.right).length / run.baselines.brute.length;
 
-/** Tasks no checkpoint ever solved, and how many of those plain search finds. */
+/** Tasks no checkpoint of the shown run ever solved, and how many of those plain search finds. */
 export function neverSolved(run: Run): { tasks: number[]; brute: number } {
   const tasks = run.tasks.map((_, i) => i).filter((i) => run.ages.every((a) => !a.tries[i]));
   return { tasks, brute: tasks.filter((i) => run.baselines.brute[i]?.right).length };

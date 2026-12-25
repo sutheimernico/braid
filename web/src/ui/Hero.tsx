@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SHOWN } from '../data/derive';
+import { SHOWN, worked } from '../data/derive';
 import { useSolver } from '../engine/useSolver';
 import { Answer } from './Answer';
 import { usePage, useReducedMotion } from './context';
@@ -13,6 +13,7 @@ type Props = { choice: Choice; onChoose: (c: Choice) => void };
 
 export function Hero({ choice, onChoose }: Props) {
   const { run, t, age, setAge } = usePage();
+  const title = worked(run) ? t.title : t.titleTry;
   const reduced = useReducedMotion();
   const { solve, start, warm } = useSolver();
   const play = usePlayback(solve, reduced);
@@ -55,10 +56,10 @@ export function Hero({ choice, onChoose }: Props) {
   const judged = cur && play.words >= cur.prog.length ? cur : undefined;
 
   return (
-    <section className="hero" aria-label={t.title}>
+    <section className="hero" aria-label={title}>
       <div className="sky">
         <div className="wide lead">
-          <h1>{t.title}</h1>
+          <h1>{title}</h1>
           <p>{t.sub}</p>
         </div>
         <Landscape onTouch={stop} />

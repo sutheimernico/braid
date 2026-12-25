@@ -50,7 +50,7 @@ export function Dreams({ data }: { data: Data }) {
           <select value={pair.key} onChange={(e) => { setKey(e.target.value); setRound(null); }}>
             {pairs.map((p) => (
               <option key={p.key} value={p.key}>
-                {taskName(p.learn.task, lang)}{seeds > 1 ? `, ${t.results.seed(p.learn.seed)}` : ''}{p.learn.right ? ' ✓' : ''}
+                {taskName(p.learn.task, lang)}{seeds > 1 ? `, ${t.results.seed(p.learn.seed)}` : ''}{p.learn.right ? ` ✓ ${t.dreams.learn}` : ''}{p.frozen.right ? ` ✓ ${t.dreams.frozen}` : ''}
               </option>
             ))}
           </select>

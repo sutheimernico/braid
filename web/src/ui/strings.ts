@@ -11,6 +11,7 @@ const span = (r: Range, f: (v: number) => string) => (f(r.min) === f(r.max) ? f(
 const de = {
   locale: 'de-DE',
   title: 'Ein Modell bringt sich selbst das Programmieren bei.',
+  titleTry: 'Ein Modell versucht, sich selbst das Programmieren beizubringen.',
   sub: 'Ganz ohne Datensatz. Es denkt sich Programme aus, löst die eigenen Aufgaben und lernt aus dem, was der Prüfer durchlässt.',
   code: 'Code',
   langLabel: 'Sprache',
@@ -35,7 +36,7 @@ const de = {
     strandInfo: {
       invent: 'So dick wie der Anteil der Erfindungen, die neu und brauchbar waren. Jede Strähne ist für sich skaliert.',
       solve: 'So dick wie der Anteil der Versuche an eigenen Aufgaben, die richtig waren. Jede Strähne ist für sich skaliert.',
-      check: 'So dick wie der Anteil der Erfindungen, die der Prüfer verworfen hat. Jede Strähne ist für sich skaliert.',
+      check: 'So dick wie der Anteil der Erfindungen, die nicht liefen oder nichts taten. Jede Strähne ist für sich skaliert.',
     },
     axis: 'gelöste Aufgaben',
   },
@@ -94,15 +95,17 @@ const de = {
   },
   loop: {
     title: 'So übt es',
-    intro: 'Das hier passiert gerade wirklich in deinem Browser, mit dem Modell in diesem Alter.',
+    intro: 'Die Erfindungen stammen vom Modell in diesem Alter. Geprüft und gelöst wird gerade wirklich in deinem Browser.',
     invent: 'Es denkt sich Programme aus',
     inventNote: (n: number) => `${n} Erfindungen aus dem Nichts. Tipp eine an, die übrig bleibt.`,
+    capNote: (n: number) => `In diesem Alter sind höchstens ${n} Wörter erlaubt.`,
+    capInfo: 'Es fängt mit zwei Wörtern an. Erst wenn es genug Aufgaben dieser Länge löst, kommt ein Wort dazu, bis höchstens zehn. Die Länge ist vorgegeben, die Wörter wählt es selbst.',
     check: 'Der Prüfer wirft den Rest raus',
     fates: {
       crash: 'läuft nicht', constant: 'immer gleich', same: 'ändert nichts',
       exam: 'steht in der Prüfung', known: 'doppelt', task: 'wird Aufgabe',
     } satisfies Record<Fate, string>,
-    fateInfo: 'Der Prüfer lässt jedes Programm auf 48 Listen laufen. Übrig bleibt nur, was immer läuft, etwas verändert und neu ist. Prüfaufgaben sind gesperrt, sonst würde es für den Test lernen.',
+    fateInfo: 'Der Prüfer lässt jedes Programm auf 48 Listen laufen. Übrig bleibt nur, was immer läuft, etwas verändert und neu ist. Programme, die sich dabei wie eine Prüfaufgabe verhalten, sind gesperrt, sonst würde es für den Test lernen.',
     noneLeft: 'Von diesen Erfindungen bleibt keine übrig. Stell das Modell oben älter.',
     solve: 'Es löst die eigene Aufgabe',
     solveNote: 'Nur die Beispiele sind sichtbar, nicht das Programm, aus dem sie stammen.',
@@ -123,13 +126,13 @@ const de = {
     lead: (own: Range, blind: number) =>
       `Am Ende löst es ${span(own, (v) => String(pct(v)))} von 100 Aufgaben. Blindes Raten mit gleich vielen Versuchen schafft ${(blind * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })}.`,
     lost: (never: number, brute: number) =>
-      never ? `${never} Aufgaben hat es in keinem Alter gelöst. ${brute} davon findet stures Durchprobieren.` : 'Jede Aufgabe hat es in mindestens einem Alter gelöst.',
+      never ? `${never} Aufgaben hat der oben gezeigte Lauf in keinem Alter gelöst. ${brute} davon findet stures Durchprobieren.` : 'Der oben gezeigte Lauf hat jede Aufgabe in mindestens einem Alter gelöst.',
     brute: (p: number, budget: string) => `Stures Durchprobieren aller kurzen Programme löst ${p} von 100, braucht dafür aber bis zu ${budget} Versuche pro Aufgabe.`,
     chart: 'Gelöste Aufgaben über die Rechenzeit',
     chartInfo: 'Jede Linie ist ein kompletter Lauf ab Zufall. Rechenzeit zählt in Wörtern, die durchs Modell gehen; gelernte Wörter zählen dreifach.',
     metric: { solved: 'mit 32 Versuchen', pass1: 'mit einem Versuch' } satisfies Record<Metric, string>,
     metricLabel: 'Gezählt',
-    arms: { selfplay: 'Selbst erfunden', random: 'Zufallsprogramme', flood: 'Zufall, 80-mal so viel', nogate: 'Ohne Prüfer' } as Record<string, string>,
+    arms: { selfplay: 'Selbst erfunden', random: 'Zufallsprogramme', flood: 'Zufall, 80-mal so viel', nogate: 'Ohne Filter' } as Record<string, string>,
     refs: { blind: (k: string) => `Blind geraten, ${k} Versuche`, brute: 'Durchprobieren' },
     table: 'Als Tabelle', plot: 'Als Kurve',
     seed: (s: number) => `Lauf ${s}`,
@@ -143,8 +146,8 @@ const de = {
     gridOpen: 'nicht gelöst',
     tryIt: 'oben ausprobieren',
     claims: 'Was vorher aufgeschrieben wurde',
-    claimsInfo: 'Diese Vermutungen standen fest, bevor der erste große Lauf gestartet ist. Ein Unterschied gilt nur, wenn sich die Läufe der beiden Seiten nicht überschneiden.',
-    outcome: { yes: 'bestätigt', no: 'widerlegt', open: 'offen' },
+    claimsInfo: 'Diese Vermutungen standen fest, bevor der erste große Lauf gestartet ist. Ein Unterschied gilt nur, wenn sich die Läufe der beiden Seiten nicht überschneiden. Bei zwei gegen zwei Läufen passiert das auch durch Zufall in einem von drei Fällen. Es ist also ein Hinweis, kein Beweis.',
+    outcome: { yes: 'spricht dafür', no: 'spricht dagegen', open: 'offen', missed: 'nicht erreicht' },
   },
   finding: (f: Finding): { claim: string; result: string } => {
     const n = (r: Range) => span(r, (v) => String(pct(v)));
@@ -157,16 +160,16 @@ const de = {
     };
     switch (f.id) {
       case 'H1':
-        return { claim: 'Selbst üben bringt deutlich mehr als blind raten.', result: `${n(f.own)} von 100 gegen ${(f.blind * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} beim Raten. Raten mit ${f.many.k.toLocaleString('de-DE')} Versuchen schafft ${Math.round(f.many.v * 100)}, erst darüber gilt es hier als deutlich${f.own.n < 2 ? ', und ein einzelner Lauf reicht nicht' : ''}.` };
+        return { claim: 'Selbst üben bringt deutlich mehr als blind raten.', result: `${n(f.own)} von 100 gegen ${(f.blind * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} beim Raten. Raten mit ${f.many.k.toLocaleString('de-DE')} Versuchen schafft ${Math.round(f.many.v * 100)}, erst darüber gilt es hier als deutlich${f.own.n < 2 ? ', und ein einzelner Lauf reicht nicht' : ''}. Wer nur Programme mit höchstens zwei Wörtern rät, kommt damit auf ${Math.round(f.short * 100)}; dieser Vergleich kam erst später dazu.` };
       case 'H2':
-        return { claim: 'Selbst erfundene Programme sind besser als gewürfelte.', result: versus(f, 'gewürfelt') };
+        return { claim: 'Selbst erfundene Programme sind besser als gewürfelte.', result: `${versus(f, 'gewürfelt')} Nur das selbst übende Modell lernt auch aus Fehlversuchen; was davon den Unterschied macht, trennt der Vergleich nicht.` };
       case 'H3':
         return { claim: 'Auch gegen 80-mal so viele gewürfelte Programme.', result: versus(f, '80-mal so viel') };
       case 'H4':
-        return { claim: 'Ohne Prüfer wird es schlechter.', result: versus(f, 'ohne Prüfer') };
+        return { claim: 'Ohne Filter und Längengrenze wird es schlechter.', result: versus(f, 'ohne Filter') };
       case 'H5': {
         const s = (r: Range) => span(r, String);
-        return { claim: 'Weiterlernen während der Prüfung hilft bei ungelösten Aufgaben.', result: `Von ${f.score.failed} ungelösten schafft es ${s(f.score.learn)} dazu. Ohne Weiterlernen sind es ${s(f.score.frozen)}.` };
+        return { claim: 'Weiterlernen während der Prüfung hilft bei ungelösten Aufgaben.', result: `Von ${f.score.failed} ungelösten schafft es ${s(f.score.learn)} dazu. Ohne Weiterlernen sind es ${s(f.score.frozen)}. Geprüft an einem einzigen trainierten Modell.` };
       }
     }
   },
@@ -188,10 +191,10 @@ const de = {
   },
   notes: {
     title: 'Für alle, die es genau wissen wollen',
-    items: (p: { params: string; k: number; seeds: number; hero: number }) => [
+    items: (p: { params: string; k: number; seeds: number; hero: number; near: number; clean: number }) => [
       ['Modell', `Transformer mit ${p.params} Gewichten, von Null an trainiert, auf einer CPU. Hier im Browser läuft es in reinem TypeScript, auf 8 Bit gerundet und gegen die PyTorch-Version geprüft.`],
       ['Sprache', '41 Wörter, die auf einem Stapel arbeiten. Höchstens 10 Wörter pro Programm, Ergebnisse von −99 bis 99.'],
-      ['Prüfung', '100 Aufgaben, von Hand geschrieben und vor dem ersten Lauf eingefroren. Programme, die sich wie eine davon verhalten, kommen in keinem Lauf ins Training.'],
+      ['Prüfung', '100 Aufgaben, von Hand geschrieben und vor dem ersten Lauf eingefroren. Gesperrt ist in jedem Lauf, was auf allen 48 Prüflisten dasselbe ausgibt wie eine davon. ' + (p.near ? `Bei ${p.near} Aufgaben übte der gezeigte Lauf trotzdem ein fast gleiches Programm, das nur bei seltenen Eingaben abweicht. Ohne diese Aufgaben löst er ${pct(p.clean)} %.` : 'Fast gleiche Programme kamen im gezeigten Lauf nicht vor.')],
       ['Gezeigter Lauf', `Oben siehst du Lauf ${p.hero}${p.seeds > 1 ? ` von ${p.seeds} Läufen; die anderen stehen in der Kurve` : ', den einzigen in diesen Daten'}.`],
     ] as [string, string][],
     limitsTitle: 'Grenzen',
@@ -223,6 +226,7 @@ export type Strings = Omit<typeof de, 'locale'> & { locale: string };
 const en: Strings = {
   locale: 'en-GB',
   title: 'A model teaches itself to write programs.',
+  titleTry: 'A model tries to teach itself to write programs.',
   sub: 'It gets no dataset at all. It makes up programs, solves its own tasks and learns from what the checker lets through.',
   code: 'Code',
   langLabel: 'Language',
@@ -246,7 +250,7 @@ const en: Strings = {
     strandInfo: {
       invent: 'As thick as the share of inventions that were new and usable. Each strand has its own scale.',
       solve: 'As thick as the share of attempts on its own tasks that were right. Each strand has its own scale.',
-      check: 'As thick as the share of inventions the checker threw out. Each strand has its own scale.',
+      check: 'As thick as the share of inventions that did not run or did nothing. Each strand has its own scale.',
     },
     axis: 'tasks solved',
   },
@@ -283,12 +287,14 @@ const en: Strings = {
   },
   loop: {
     title: 'How it practises',
-    intro: 'This is really happening in your browser, with the model at this age.',
+    intro: 'The inventions come from the model at this age. Checking and solving really happen in your browser right now.',
     invent: 'It makes up programs',
     inventNote: (n) => `${n} inventions out of nothing. Tap one that survives.`,
+    capNote: (n) => `At this age, at most ${n} words are allowed.`,
+    capInfo: 'It starts with two words. Only when it solves enough tasks of that length is one more word allowed, up to ten. The length is set for it, the words are its own choice.',
     check: 'The checker throws out the rest',
     fates: { crash: 'does not run', constant: 'always the same', same: 'changes nothing', exam: 'is on the test', known: 'duplicate', task: 'becomes a task' },
-    fateInfo: 'The checker runs every program on 48 lists. Only what always runs, changes something and is new survives. Test tasks are banned, or it would learn the test.',
+    fateInfo: 'The checker runs every program on 48 lists. Only what always runs, changes something and is new survives. Programs that behave like a test task there are banned, or it would learn the test.',
     noneLeft: 'None of these inventions survives. Make the model older above.',
     solve: 'It solves its own task',
     solveNote: 'It sees only the examples, not the program they came from.',
@@ -307,12 +313,12 @@ const en: Strings = {
   results: {
     title: 'Did it work?',
     lead: (own, blind) => `In the end it solves ${span(own, (v) => String(pct(v)))} of 100 tasks. Blind guessing with as many attempts gets ${(blind * 100).toLocaleString('en-GB', { maximumFractionDigits: 1 })}.`,
-    lost: (never, brute) => (never ? `${never} tasks were not solved at any age. Plain search finds ${brute} of them.` : 'Every task was solved at some age.'),
+    lost: (never, brute) => (never ? `The run shown above did not solve ${never} tasks at any age. Plain search finds ${brute} of them.` : 'The run shown above solved every task at some age.'),
     brute: (p, budget) => `Plain search through all short programs solves ${p} of 100, but needs up to ${budget} tries per task.`,
     chart: 'Tasks solved over compute',
     chartInfo: 'Each line is a complete run from random weights. Compute is counted in words passing through the model; learned words count three times.',
     metric: { solved: 'with 32 attempts', pass1: 'with one attempt' }, metricLabel: 'Counted',
-    arms: { selfplay: 'Self-invented', random: 'Random programs', flood: 'Random, 80 times as many', nogate: 'No checker' },
+    arms: { selfplay: 'Self-invented', random: 'Random programs', flood: 'Random, 80 times as many', nogate: 'No filter' },
     refs: { blind: (k) => `Blind guessing, ${k} attempts`, brute: 'Plain search' },
     table: 'As a table', plot: 'As a chart', seed: (s) => `Run ${s}`, compute: 'Compute', million: 'M', atEnd: 'at the end',
     noArms: 'The comparison runs are not in this data yet.',
@@ -322,8 +328,8 @@ const en: Strings = {
     gridSolved: (tries) => (tries === 1 ? 'solved on the first attempt' : `solved on attempt ${tries}`),
     gridOpen: 'not solved', tryIt: 'try it above',
     claims: 'What was written down beforehand',
-    claimsInfo: 'These guesses were fixed before the first full run started. A difference only counts when the runs of both sides do not overlap.',
-    outcome: { yes: 'confirmed', no: 'refuted', open: 'open' },
+    claimsInfo: 'These guesses were fixed before the first full run started. A difference only counts when the runs of both sides do not overlap. With two runs against two, that also happens by chance in one of three cases, so it is a hint, not proof.',
+    outcome: { yes: 'speaks for it', no: 'speaks against it', open: 'open', missed: 'not reached' },
   },
   finding: (f) => {
     const n = (r: Range) => span(r, (v) => String(pct(v)));
@@ -336,16 +342,16 @@ const en: Strings = {
     };
     switch (f.id) {
       case 'H1':
-        return { claim: 'Practising alone gets well past blind guessing.', result: `${n(f.own)} of 100 against ${(f.blind * 100).toLocaleString('en-GB', { maximumFractionDigits: 1 })} for guessing. Guessing with ${f.many.k.toLocaleString('en-GB')} attempts gets ${Math.round(f.many.v * 100)}; only more than that counts as well past here${f.own.n < 2 ? ', and one run is not enough' : ''}.` };
+        return { claim: 'Practising alone gets well past blind guessing.', result: `${n(f.own)} of 100 against ${(f.blind * 100).toLocaleString('en-GB', { maximumFractionDigits: 1 })} for guessing. Guessing with ${f.many.k.toLocaleString('en-GB')} attempts gets ${Math.round(f.many.v * 100)}; only more than that counts as well past here${f.own.n < 2 ? ', and one run is not enough' : ''}. Guessing only programs of at most two words gets ${Math.round(f.short * 100)}; that comparison was added later.` };
       case 'H2':
-        return { claim: 'Self-invented programs beat random ones.', result: versus(f, 'random') };
+        return { claim: 'Self-invented programs beat random ones.', result: `${versus(f, 'random')} Only the self-taught model also learns from failed attempts; the comparison does not separate the two.` };
       case 'H3':
         return { claim: 'Even against 80 times as many random ones.', result: versus(f, '80 times as many') };
       case 'H4':
-        return { claim: 'Without the checker it gets worse.', result: versus(f, 'no checker') };
+        return { claim: 'Without the filter and the length limit it gets worse.', result: versus(f, 'no filter') };
       case 'H5': {
         const s = (r: Range) => span(r, String);
-        return { claim: 'Learning during the test helps with unsolved tasks.', result: `Of ${f.score.failed} unsolved tasks it solves ${s(f.score.learn)} more. Without learning it is ${s(f.score.frozen)}.` };
+        return { claim: 'Learning during the test helps with unsolved tasks.', result: `Of ${f.score.failed} unsolved tasks it solves ${s(f.score.learn)} more. Without learning it is ${s(f.score.frozen)}. Tested on a single trained model.` };
       }
     }
   },
@@ -365,7 +371,7 @@ const en: Strings = {
     items: (p) => [
       ['Model', `A transformer with ${p.params} weights, trained from scratch on a CPU. In the browser it runs in plain TypeScript, rounded to 8 bits and checked against the PyTorch version.`],
       ['Language', '41 words working on a stack. At most 10 words per program, results from −99 to 99.'],
-      ['Test', '100 tasks written by hand and frozen before the first run. Programs that behave like one of them never enter training in any run.'],
+      ['Test', '100 tasks written by hand and frozen before the first run. Every run bans whatever gives the same output as one of them on all 48 test lists. ' + (p.near ? `For ${p.near} tasks the run shown still practised a nearly equal program that differs only on rare inputs. Without those tasks it solves ${pct(p.clean)} %.` : 'No nearly equal programs came up in the run shown.')],
       ['Run shown', `Above you see run ${p.hero}${p.seeds > 1 ? ` of ${p.seeds} runs; the others are in the chart` : ', the only one in this data'}.`],
     ],
     limitsTitle: 'Limits',

@@ -1,6 +1,7 @@
 """Write everything the web page reads into web/public/data.
 
 uv run python scripts/export_web.py runs/selfplay-s0 --arms runs/random-s0 runs/flood-s0 ...
+The first run is the one shown on the page; naming it again under --arms does no harm.
 """
 
 import argparse
@@ -10,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from braid.evaluate import Bench
 from braid.export import dequantize, quantize
 from braid.lang import MAX_IN_LEN, N_WORDS, WORDS, run, show
 from braid.loop import load
@@ -29,10 +31,11 @@ def read(run_dir: Path):
 def thin(steps, n=160):
     """Average the per-iteration log into at most n points."""
     keys = ["invalid", "trivial", "new_invented", "new_hindsight", "rate", "any", "loss"]
+    last = ["it", "compute", "known", "known_len", "programs_run", "cap"]
     out = []
     for part in np.array_split(np.arange(len(steps)), min(n, len(steps))):
         chunk = [steps[i] for i in part]
-        row = {k: chunk[-1][k] for k in ("it", "compute", "known", "known_len", "programs_run")}
+        row = {k: chunk[-1][k] for k in last}
         for k in keys:
             vals = [c[k] for c in chunk if k in c]
             row[k] = round(float(np.mean(vals)), 4) if vals else None
@@ -46,6 +49,22 @@ def curve(evals):
          "pass1": e["eval"]["pass1"], "solved": e["eval"]["solved"]}
         for e in evals
     ]  # fmt: skip
+
+
+def near_misses(run_dir: Path) -> set[int]:
+    """Benchmark tasks for which a training program is not identical, but still scores as right.
+
+    The gate bans equal output on all 48 probes; the benchmark judges 20 examples. A program that
+    differs only on rare inputs can therefore be both allowed in training and right on the test.
+    """
+    b, mem = Bench(), np.load(run_dir / "memory.npz")
+    both = np.unique(np.c_[mem["progs"], mem["plen"]], axis=0)
+    progs, plen = np.ascontiguousarray(both[:, :-1]), np.ascontiguousarray(both[:, -1])
+    return {
+        i
+        for i in range(len(b.names))
+        if b.judge(np.full(len(progs), i), progs, plen)[1].any()
+    }
 
 
 def fixtures():
@@ -95,23 +114,41 @@ if __name__ == "__main__":
         manifest, blob = quantize(model)
         model.load_state_dict(dequantize(manifest, blob))
         torch.manual_seed(0)
-        progs, plen = model.sample([[INVENT]], 24)
+        # As in training: lengths spread evenly up to the limit of that time.
+        cap = max([2, *(s["cap"] for s in steps if s["it"] < e["it"])])
+        want = np.arange(24) % cap + 1
+        progs, plen = model.sample([[INVENT]], 24, lengths=want)
         (DATA / f"models/age{i:02}.bin").write_bytes(blob)
         ages.append(
             dict(file=f"models/age{i:02}.bin", bytes=len(blob), it=e["it"], compute=e["compute"],
-                 seconds=e["seconds"], pass1=e["eval"]["pass1"], solved=e["eval"]["solved"],
-                 tries=e["eval"]["tasks"],
+                 seconds=e["seconds"], cap=cap,
+                 pass1=e["eval"]["pass1"], solved=e["eval"]["solved"], tries=e["eval"]["tasks"],
                  answers=[show(p) if p else None for p in e["eval"]["answers"]],
                  inventions=[show(p[:n]) for p, n in zip(progs, plen, strict=True)])
         )  # fmt: skip
     meta = json.loads((a.hero / "meta.json").read_text())
     bench = json.loads((ROOT / "src/braid/bench.json").read_text())
     arms = {}
-    for d in [a.hero, *a.arms]:
+    # The shown run may be listed again under --arms; counted twice it would fake a second seed.
+    for d in {p.resolve(): p for p in [a.hero, *a.arms]}.values():
         m = json.loads((d / "meta.json").read_text())
         s, ev = read(d)
-        arms.setdefault(m["name"], []).append(dict(seed=m["seed"], curve=curve(ev), log=thin(s)))
-    dreams = ROOT / "data/dreams.json"
+        near = sorted(near_misses(d))
+        clean = [t for i, t in enumerate(ev[-1]["eval"]["tasks"]) if i not in near]
+        arms.setdefault(m["name"], []).append(
+            dict(seed=m["seed"], curve=curve(ev), log=thin(s), near=near,
+                 solved_clean=sum(t > 0 for t in clean) / len(clean))
+        )  # fmt: skip
+        full = " (memory full)" if s[-1]["known"] >= m["hyper"]["max_known"] else ""
+        end = ev[-1]["eval"]
+        print(f"{d.name}: solved {end['solved']:.2f}, pass@1 {end['pass1']:.2f}, "
+              f"{len(near)} near misses, {sum(t > 0 for t in clean)}/{len(clean)} without them, "
+              f"limit {s[-1]['cap']}, known {s[-1]['known']}{full}")  # fmt: skip
+    path = ROOT / "data/dreams.json"
+    dreams = json.loads(path.read_text()) if path.exists() else None
+    if dreams and Path(dreams["ckpt"]).resolve().parent != a.hero.resolve():
+        print("dreams.json belongs to another run and is left out")
+        dreams = None
     res = dict(
         note=a.note, params=params, k=evals[0]["eval"]["k"], seed=meta["seed"], manifest=manifest,
         ages=ages, arms=arms, log=thin(steps),
@@ -123,7 +160,7 @@ if __name__ == "__main__":
             for r in bench
         ],
         baselines=json.loads((ROOT / "data/baselines.json").read_text()),
-        dreams=json.loads(dreams.read_text()) if dreams.exists() else None,
+        dreams=dreams,
     )  # fmt: skip
     (DATA / "run.json").write_text(json.dumps(res, separators=(",", ":")))
     FIX.parent.mkdir(parents=True, exist_ok=True)

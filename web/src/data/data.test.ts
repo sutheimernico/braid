@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, dreamScore, finals, findings, logAt, openingTask, range, strands } from './derive';
+import { compare, dreamScore, finals, findings, logAt, openingTask, range, strands, worked } from './derive';
 import { parseInput, parseOutput } from './examples';
 import { testRun } from './testRun';
 
@@ -28,8 +28,10 @@ describe('derived claims', () => {
     expect(verdict()).toBe('open'); // one seed
     run.arms.selfplay!.push(run.arms.selfplay![0]!);
     expect(verdict()).toBe('ahead');
+    expect(worked(run)).toBe(true);
     run.baselines.blind['2048'] = 0.6;
-    expect(verdict()).toBe('open');
+    expect(verdict()).toBe('missed');
+    expect(worked(run)).toBe(false);
   });
   it('counts test-time learning per seed and only when the hidden examples hold', () => {
     const row = (seed: number, learn: boolean, right: boolean) => ({ task: 'x', seed, learn, right, samples: 1, prog: 'sum', rounds: [] });
