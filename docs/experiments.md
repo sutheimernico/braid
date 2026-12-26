@@ -219,3 +219,32 @@ all 20. Nothing to tune; all four runs and blind search are scored once at 50, 5
 - The first attempt at the final scoring was stopped because four processes at once ran out of memory. Search groups became smaller, and the
   5,000 budget is measured on the benchmark only, not on the tuning tasks.
 - The two runs per arm are few. A small effect of learning from search cannot be excluded.
+
+# Third version: asking back (pre-registered 2026-12-26, before any benchmark run)
+
+**Why.** The remaining misses are mostly programs that fit four examples by luck. If the search goes on after the first fit and
+collects all fitting programs, a right one is among them for 88 % of the tuning tasks (`braid` 0, 50 opened states), but the first
+one is right for only 73 %. Choosing without new information did not help: shortest, likeliest, a mix of both, or a vote among
+programs that behave alike all scored 71 to 73 % (`scripts/pick.py`). What is missing is information.
+
+**Change.** No new training. Braid asks back (`src/braid/ask.py`): from 64 random inputs it picks the one on which its fitting programs
+disagree most (entropy of the answers, weighted by the policy's path probability). The task giver supplies that one answer, programs
+that disagree are dropped, the likeliest remaining one is the answer. It asks nothing when all candidates agree on all 64.
+**Control.** The same candidates, but the question is drawn at random. Blind search may ask in the same way.
+
+**Seen beforehand:** the tuning tasks only. `braid` 0 at 500 opened states after 0 to 4 chosen questions: 76, 90, 93, 95, 95 %; random
+questions: 76, 83, 86, 89, 89 %. Blind search at 500 with chosen questions: 63, 77, 79, 80, 80 %.
+
+One run per setting, 100 benchmark tasks, 50 and 500 opened states. Judged at 500 opened states:
+
+- **H9** One chosen question solves more than one random question, in both `braid` runs.
+- **H10** With one chosen question each, both `braid` runs solve more than blind search.
+- **H11** One chosen question is worth more than four given examples: both `braid` runs solve more than 72, the best score with eight
+  given examples at the same search budget.
+
+A question is extra information from the task giver. Scores with questions are therefore never compared with scores without them as if
+the conditions were equal.
+
+**Disclosure.** The text above was written before the first benchmark run but committed after it: a style check stopped the commit and
+the runs started anyway. At the time of the commit the results at 50 opened states and blind search at 500 were known, those of the
+trained models at 500, on which H9 to H11 are judged, had not been looked at. No word above was changed.

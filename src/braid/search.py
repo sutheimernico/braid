@@ -24,6 +24,7 @@ class Found:
     opened: int  # states the network looked at
     executed: int  # words executed, failing ones included
     tree: Tree | None = None
+    fits: list[tuple[list[int], float]] | None = None  # every fitting program with its cost
 
 
 def fits(prog, x, xn, y, yn) -> bool:
@@ -34,7 +35,8 @@ def fits(prog, x, xn, y, yn) -> bool:
 class Tree:
     """The search on one task: a queue of reached states, most likely path first."""
 
-    def __init__(self, x, xn, y, yn, max_len: int, more=None):
+    def __init__(self, x, xn, y, yn, max_len: int, more=None, keep: bool = False):
+        self.keep, self.fits = keep, []  # keep searching after the first fitting program
         self.more = more  # further shown examples (x, xn, y, yn): the network never sees them
         self.y, self.yn, self.max_len = y, yn, max_len
         self.states, self.path = [S.start(x[None], xn[None])[0]], [()]
@@ -58,8 +60,10 @@ class Tree:
         for j in sorted(np.flatnonzero(hit), key=lambda j: cost[j]):
             prog = [*self.path[ids[parent[j]]], int(op[j])]
             if self.more is None or fits(prog, *self.more):
-                self.prog = prog
-                return
+                self.fits.append((prog, float(cost[j])))
+                self.prog = self.prog or prog
+                if not self.keep:
+                    return
         for j, k in enumerate(h.tolist()):
             p = self.path[ids[parent[j]]]
             if k in self.seen or len(p) + 1 >= self.max_len:
@@ -72,7 +76,7 @@ class Tree:
 
 @torch.inference_mode()
 def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: int = MAX_PROG,
-               doubt: float = 0.0):  # fmt: skip
+               doubt: float = 0.0, keep: bool = False):  # fmt: skip
     """Search n tasks side by side. x [n, 4, 6], y [n, 4, 8]. `model` None means no guidance.
 
     `doubt` is the share of blind guessing mixed into the ratings: it caps what one word can cost.
@@ -82,9 +86,9 @@ def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: 
     rest = [a[:, k:] for a in (x, xn, y, yn)]
     more = [tuple(a[i] for a in rest) if x.shape[1] > k else None for i in range(len(x))]
     x, xn, y, yn = x[:, :k], xn[:, :k], y[:, :k], yn[:, :k]
-    trees = [Tree(x[i], xn[i], y[i], yn[i], max_len, more[i]) for i in range(len(x))]
+    trees = [Tree(x[i], xn[i], y[i], yn[i], max_len, more[i], keep) for i in range(len(x))]
     live = trees
-    while live := [t for t in live if t.prog is None and t.heap and t.opened < opened]:
+    while live := [t for t in live if (keep or t.prog is None) and t.heap and t.opened < opened]:
         got = [t.take(min(width, opened - t.opened)) for t in live]
         n = [len(g) for g in got]
         if model is None:
@@ -99,7 +103,7 @@ def solve_many(model, x, xn, y, yn, opened: int = 100, width: int = 8, max_len: 
                 logp = np.log((1 - doubt) * np.exp(logp) + doubt / N_WORDS)
         for t, g, p in zip(live, got, np.split(logp, np.cumsum(n)[:-1]), strict=True):
             t.grow(g, p)
-    return [Found(t.prog, t.opened, t.opened * N_WORDS, t) for t in trees]
+    return [Found(t.prog, t.opened, t.opened * N_WORDS, t, t.fits) for t in trees]
 
 
 def score(model, bench, opened: int = 100, width: int = 1, doubt: float = 0.0,
