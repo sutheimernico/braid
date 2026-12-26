@@ -248,3 +248,33 @@ the conditions were equal.
 **Disclosure.** The text above was written before the first benchmark run but committed after it: a style check stopped the commit and
 the runs started anyway. At the time of the commit the results at 50 opened states and blind search at 500 were known, those of the
 trained models at 500, on which H9 to H11 are judged, had not been looked at. No word above was changed.
+
+## Results of asking back (2026-12-26)
+
+Percent of 100 benchmark tasks after 0 to 4 questions, four shown examples. The hidden program gave the answers.
+
+| Opened states | Run | Question | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|---|---|
+| 500 | `braid` 0 | chosen | 62 | 70 | 71 | 71 | 71 |
+| | | random | 62 | 65 | 67 | 68 | 70 |
+| | `braid` 1 | chosen | 61 | 69 | 70 | 70 | 70 |
+| | | random | 61 | 63 | 67 | 69 | 70 |
+| | `nosearch` 0 | chosen | 62 | 68 | 68 | 69 | 69 |
+| | | random | 62 | 63 | 65 | 66 | 67 |
+| | `nosearch` 1 | chosen | 62 | 69 | 71 | 71 | 71 |
+| | | random | 62 | 66 | 69 | 70 | 70 |
+| | blind | chosen | 53 | 53 | 53 | 53 | 53 |
+| | | random | 53 | 52 | 52 | 52 | 52 |
+| 50 | `braid` 0 | chosen | 52 | 56 | 56 | 56 | 56 |
+| | `braid` 1 | chosen | 54 | 58 | 59 | 59 | 59 |
+| | blind | chosen | 36 | 36 | 36 | 36 | 36 |
+
+- **H9 reached.** One chosen question: 70 and 69. One random question: 65 and 63.
+- **H10 reached.** Blind search with one chosen question stays at 53. The gap to blind search was 61 and 62 against 53 without questions.
+- **H11 missed.** 70 and 69 against a bar of more than 72. Four further given examples are worth slightly more than one chosen question.
+- The gain on the tuning tasks was larger (76 to 90 for `braid` 0). Those tasks are random programs, for which more rival programs fit.
+- After the second question hardly anything is gained: the right program is then usually not among the candidates.
+- The control `nosearch` gains as much. Asking works because the guided search finds many fitting programs, not because of how the
+  policy was trained.
+- Without questions the likeliest fitting program is the answer here, elsewhere the first one found, so 0 questions can differ by a point.
+- Two runs, one draw of the 64 possible questions, one draw of the random questions. The random line would move with another draw.

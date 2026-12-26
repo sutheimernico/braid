@@ -19,6 +19,7 @@ controlled experiment in self-improvement, not a general coding model.
 
 ## Status
 2026-12-25: second version trained and measured, page on real data. H6 to H8 missed, see `docs/experiments.md`.
+2026-12-26: public, live on GitHub Pages; asks back when several programs fit (H9, H10 reached, H11 missed).
 Latest file in `docs/sessions/` has the details.
 
 ## Decisions
@@ -29,6 +30,8 @@ Latest file in `docs/sessions/` has the details.
 
 - 2026-12-25: second version. Rate the next word from the reached state and search, instead of writing whole
   programs blind (first version: 6 and 7 of 100, stuck at three words).
+
+- 2026-12-26: ask back instead of retraining. The candidates usually contain a right program; what is missing is information.
 
 ## Open inputs (Needs Nico)
 - Portfolio entry.

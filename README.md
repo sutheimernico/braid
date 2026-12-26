@@ -27,6 +27,21 @@ intermediate states the search may open per task.
 The first version wrote whole programs without looking at intermediate results and solved 6 and 7. That was measured
 differently (32 written programs per task), so the two numbers are not directly comparable.
 
+## It asks back
+
+Four examples often fit several programs. Instead of guessing, Braid collects all fitting programs, finds the input on which they
+disagree most and asks for that one answer. No extra training. 100 test tasks, 500 states:
+
+| | no question | one question |
+|---|---|---|
+| **Trained, question chosen by the model** (2 runs) | 61 and 62 | **69 and 70** |
+| Trained, question drawn at random | 61 and 62 | 63 and 65 |
+| Blind search, question chosen the same way | 53 | 53 |
+
+Two of the three goals set beforehand were reached. The third, one question beating four extra given examples (72), was missed.
+After four questions random ones have almost caught up (70 and 70 against 70 and 71), and the control trained on random programs only
+gains about as much (68 and 69 with one question). You can answer its questions yourself in the live demo.
+
 Every hypothesis, change and failure is in [docs/experiments.md](docs/experiments.md).
 
 ## How it works
@@ -63,6 +78,9 @@ uv run python scripts/blind.py                         # blind search, 4 example
 uv run python scripts/eight.py blind                   # and with 8 examples
 uv run python scripts/eight.py runs/climb-braid-s0     # once per run
 
+uv run python scripts/ask.py bench 500 blind          # asking back, blind and once per run
+uv run python scripts/ask.py bench 500 runs/climb-braid-s0
+
 uv run python scripts/export_climb.py runs/climb-braid-s0 \
   --arms runs/climb-braid-s1 runs/climb-nosearch-s0 runs/climb-nosearch-s1
 npm --prefix web install
@@ -84,5 +102,7 @@ PyTorch.
 - [Self-Play Pretraining with Zero Data](https://arxiv.org/abs/2609.30063), the closest relative
 - [Thinking Fast and Slow with Deep Learning and Tree Search](https://arxiv.org/abs/1705.08439): search as the teacher
 - [Single-Agent Policy Tree Search With Guarantees](https://arxiv.org/abs/1811.10928): the search used here
+- [Information-theoretic User Interaction](https://arxiv.org/abs/2006.12638): asking for the input that tells candidate programs
+  apart; Braid's questions follow this older idea
 - [Hindsight Experience Replay](https://arxiv.org/abs/1707.01495): a missed goal is another goal reached
 - [Write, Execute, Assess](https://arxiv.org/abs/1906.04604): writing programs while looking at their state
