@@ -21,6 +21,14 @@ reached, H11 missed. Table and disclosure: `docs/experiments.md`.
 
 Chromium at all widths, Firefox at 1280. Independent review 3.5 of 5; its findings were fixed afterwards, no second review.
 
+## Where to pick up
+- Everything is on `main`. The page deploys itself; check the run under "Actions" on GitHub.
+- Local page: `npm --prefix web run dev`, http://127.0.0.1:5211/
+- Trained runs are in `runs/climb-{braid,nosearch}-s{0,1}/`, git-ignored: they exist only on one laptop. Without them the scoring
+  and export scripts cannot be repeated, only retrained (four runs, two CPU hours each).
+- `scripts/export_climb.py` leaves task 57 out of the question examples; the comment there says why, `web/src/data/ask.test.ts` checks
+  the rest.
+
 ## Open
 - Not tested: Safari (WebKit does not start on this machine), a real phone, screen readers.
 - Portfolio entry.

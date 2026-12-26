@@ -1,5 +1,7 @@
 # 2026-12-25: second version trained, measured and on the page
 
+> Superseded on publishing and page state by `2026-12-26_1910_public-and-asking-back.md`. The results still hold.
+
 ## State
 - Branch `feat/v1`, no remote, nothing published.
 - Page: `npm --prefix web run dev`, http://127.0.0.1:5211/

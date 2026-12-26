@@ -1,11 +1,13 @@
-# braid: Arbeitsweise
+# Braid: working rules
 
-`PROJECT.md` hat Vorrang.
+`PROJECT.md` takes precedence.
 
-- `src/braid/lang.py` ist die Referenz-Semantik; `vm.c` und `web/src/engine/lang.ts` müssen folgen.
-  Änderungen immer an allen drei Stellen, danach Fixtures neu exportieren.
-- `src/braid/bench.json` und die Probe-Eingaben in `gate.py` sind eingefroren. Nie ändern.
-- Experimente: `docs/experiments.md` ist vorregistriert. Abweichungen nur anhängen.
-- Trainingsläufe: `OMP_NUM_THREADS=1` pro Prozess, Parallelität über Seeds. Nie 00:30–03:00.
-- `runs/` wird nicht committet. `web/public/data` schon: GitHub Pages baut daraus die Demo.
+- `src/braid/lang.py` is the reference semantics; `vm.c` and `web/src/engine/lang.ts` must follow. Change all three together,
+  then export the fixtures again (`scripts/export_climb.py`).
+- `src/braid/ask.py` and `web/src/engine/ask.ts` implement the same rule. Change both together.
+- `src/braid/bench.json` and the probe inputs in `gate.py` are frozen. Never change them.
+- `docs/experiments.md` is pre-registered. Commit hypotheses before the run, append deviations, never edit in place.
+- Training: `OMP_NUM_THREADS=1` per process.
+- `runs/` is never committed. `web/public/data/` is: GitHub Pages builds the demo from it.
+- Every push to `main` goes live.
 - Gate: `uv run pytest -q`, `uv run ruff check .`, `npm --prefix web run gate`.

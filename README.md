@@ -66,12 +66,24 @@ contain the solution of a test task with three or more words at their end.
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/), gcc and Node.
+The demo needs only Node (22 or newer); the trained checkpoints are in the repository:
+
+```bash
+npm --prefix web ci
+npm --prefix web run dev                               # http://127.0.0.1:5211/
+```
+
+Tests and training need [uv](https://docs.astral.sh/uv/) and gcc:
 
 ```bash
 uv sync
 uv run pytest -q
+```
 
+To repeat the experiment from scratch. The training runs themselves (`runs/`) are not in the repository, so the scoring commands
+need the first line to have finished:
+
+```bash
 scripts/climb_runs.sh                                  # four runs, two CPU hours each
 uv run python scripts/climb_final.py runs/climb-*-s?   # scores at 10, 50, 500 and 5,000 states
 uv run python scripts/blind.py                         # blind search, 4 examples
@@ -79,16 +91,33 @@ uv run python scripts/eight.py blind                   # and with 8 examples
 uv run python scripts/eight.py runs/climb-braid-s0     # once per run
 
 uv run python scripts/ask.py bench 500 blind          # asking back, blind and once per run
-uv run python scripts/ask.py bench 500 runs/climb-braid-s0
+uv run python scripts/ask.py bench 500 runs/climb-braid-s0   # once per run
 
 uv run python scripts/export_climb.py runs/climb-braid-s0 \
   --arms runs/climb-braid-s1 runs/climb-nosearch-s0 runs/climb-nosearch-s1
-npm --prefix web install
-npm --prefix web run dev
 ```
+
+The last command overwrites `web/public/data/` with your own runs.
 
 The page runs the trained checkpoints in the browser. Its TypeScript engine is tested against outputs exported from
 PyTorch.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/braid/lang.py`, `vm.c` | the language and its fast interpreter |
+| `src/braid/state.c`, `state.py` | reached states, their features, blind search |
+| `src/braid/policy.py`, `search.py` | the network and the search it guides |
+| `src/braid/climb.py` | training loop, and the shield that keeps test tasks out |
+| `src/braid/ask.py` | asking back |
+| `src/braid/bench.py`, `bench.json` | the 100 test tasks and their frozen examples |
+| `web/src/engine/` | the same engine in TypeScript, checked against Python |
+| `data/` | raw scores of blind search and of the tuning steps |
+| `docs/experiments.md` | hypotheses, results, deviations |
+| `loop.py`, `model.py`, `dream.py` in `src/braid/` | the first version, kept for the record |
+
+Every push to `main` runs the web checks and deploys the demo.
 
 ## Limits
 
@@ -106,3 +135,7 @@ PyTorch.
   apart; Braid's questions follow this older idea
 - [Hindsight Experience Replay](https://arxiv.org/abs/1707.01495): a missed goal is another goal reached
 - [Write, Execute, Assess](https://arxiv.org/abs/1906.04604): writing programs while looking at their state
+
+## Licence
+
+[MIT](LICENSE)
