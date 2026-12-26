@@ -4,7 +4,8 @@ import { Policy, type Manifest } from './policy';
 import { search, type Opened } from './search';
 
 /** Without a model the search is blind. */
-export type Request = { id: number; model: { url: string; manifest: Manifest } | null; examples: Example[]; limit: number };
+/** With `keep` it goes on after the first program that fits. */
+export type Request = { id: number; model: { url: string; manifest: Manifest } | null; examples: Example[]; limit: number; keep?: boolean };
 export type Reply = { id: number } & (
   | { type: 'ready' }
   | { type: 'opened'; opened: Opened[] }
@@ -49,7 +50,7 @@ self.onmessage = async ({ data: q }: MessageEvent<Request | { warm: string[] }>)
     send({ id: q.id, type: 'ready' });
     let batch: Opened[] = [];
     let since = performance.now();
-    for (const o of search(q.model && current!.policy, q.examples, q.limit)) {
+    for (const o of search(q.model && current!.policy, q.examples, q.limit, q.keep)) {
       batch.push(o);
       if (performance.now() - since < SLICE) continue;
       send({ id: q.id, type: 'opened', opened: batch });

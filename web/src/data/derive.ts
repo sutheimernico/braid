@@ -81,6 +81,18 @@ export function goals(run: Run): Goals {
   };
 }
 
+export type AskGoals = { random: boolean; blind: boolean; examples: boolean; bar: number };
+/** The three goals registered for asking back: one chosen question, judged on every run of the full loop. */
+export function askGoals(run: Run): AskGoals {
+  const mine = run.ask?.arms[OWN] ?? [];
+  const every = (f: (r: (typeof mine)[number]) => boolean) => mine.length > 0 && mine.every(f);
+  const bar = Math.max(0, ...(run.arms[OWN] ?? []).map((r) => r.eight?.[String(run.ask?.opened)]?.solved ?? 0));
+  return {
+    random: every((r) => r.chosen[1]! > r.random[1]!), blind: every((r) => r.chosen[1]! > run.ask!.blind.chosen[1]!),
+    examples: every((r) => r.chosen[1]! > bar), bar,
+  };
+}
+
 export type Shown = 4 | 8;
 export type Level = { opened: number; own: Range; blind: number; verdict: Verdict };
 /** Model against blind search with the same work on both sides, for every budget measured on both. */

@@ -18,6 +18,8 @@ export type Opened = {
   fresh: number[];
   /** the word that reaches the goal from here */
   hit: number | null;
+  /** only when searching on: every word that reaches the goal from here, with the cost of its path */
+  hits?: [word: number, cost: number][];
 };
 
 type Node = { cost: number; id: number; prog: number[]; stacks: Value[][] };
@@ -56,8 +58,11 @@ class Queue {
   }
 }
 
-/** Yields every opened state; the last one has a `hit` when a program was found. */
-export function* search(policy: Policy | null, examples: Example[], limit: number): Generator<Opened> {
+/**
+ * Yields every opened state; the last one has a `hit` when a program was found.
+ * With `keep` the search goes on to the limit and collects every fitting program in `hits`.
+ */
+export function* search(policy: Policy | null, examples: Example[], limit: number, keep = false): Generator<Opened> {
   const goals = examples.map(([, y]) => y);
   const queue = new Queue();
   const seen = new Set<string>();
@@ -72,6 +77,7 @@ export function* search(policy: Policy | null, examples: Example[], limit: numbe
 
     const children: { w: number; stacks: Value[][] }[] = [];
     let hit: number | null = null;
+    const hits: [number, number][] = [];
     for (let w = 0; w < WORDS.length; w++) {
       const next: Value[][] = [];
       for (const s of stacks) {
@@ -81,10 +87,12 @@ export function* search(policy: Policy | null, examples: Example[], limit: numbe
       }
       if (next.length < stacks.length) continue;
       children.push({ w, stacks: next });
-      if (next.every((s, e) => s.length === 1 && same(s[0]!, goals[e]!)) && (hit === null || price(w) < price(hit))) hit = w;
+      if (!next.every((s, e) => s.length === 1 && same(s[0]!, goals[e]!))) continue;
+      hits.push([w, price(w)]);
+      if (hit === null || price(w) < price(hit)) hit = w;
     }
     const fresh: number[] = [];
-    if (hit === null && prog.length + 1 < MAX_PROG)
+    if ((hit === null || keep) && prog.length + 1 < MAX_PROG)
       for (const c of children) {
         const key = JSON.stringify(c.stacks);
         if (seen.has(key)) continue;
@@ -92,8 +100,8 @@ export function* search(policy: Policy | null, examples: Example[], limit: numbe
         fresh.push(c.w);
         queue.push({ cost: price(c.w), id: id++, prog: [...prog, c.w], stacks: c.stacks });
       }
-    yield { prog, stacks, probs, fresh, hit };
-    if (hit !== null) return;
+    yield keep ? { prog, stacks, probs, fresh, hit, hits } : { prog, stacks, probs, fresh, hit };
+    if (hit !== null && !keep) return;
   }
 }
 

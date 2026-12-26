@@ -16,6 +16,8 @@ export type ArmRun = {
   /** the same with eight shown examples; the network still sees four */
   eight?: Budgets;
 };
+/** Share solved after 0, 1, 2 … questions; the question chosen by the search or drawn at random. */
+export type Asked = { chosen: number[]; random: number[] };
 export type Shortcut = { spent: number; before: string; after: string };
 export type Task = { name: string; examples: Example[] };
 export type Run = {
@@ -27,4 +29,6 @@ export type Run = {
   words: number; manifest: Manifest; ages: Age[]; arms: Record<string, ArmRun[]>; log: LogPoint[];
   shortcuts: Shortcut[]; tasks: Task[]; blind: Record<string, { solved: number; tasks: (0 | 1)[] }>;
   blind_eight?: Budgets;
+  /** asking back: scores per run, and tasks where the shown run is wrong at first and right after a question */
+  ask?: { opened: number; arms: Record<string, Asked[]>; blind: Asked; helps: number[] };
 };

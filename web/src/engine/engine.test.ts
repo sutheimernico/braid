@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import raw from './fixtures.json';
+import { pool, question } from './ask';
 import { features } from './features';
 import { judge, type Example } from './judge';
 import { WORDS, parse, run, trace, type Value } from './lang';
@@ -121,5 +122,32 @@ describe('search', () => {
     expect(o[0]!.stacks).toEqual([[[1, 2]], [[3, 4]], [[1, 1]], [[9, 2]]]);
     expect(o[0]!.probs!.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
     expect(o[0]!.fresh.length).toBeGreaterThan(5);
+  });
+});
+
+describe('asking back', () => {
+  const fit = (text: string, cost: number) => ({ prog: parse(text), cost });
+  it('collects every fitting program when it searches on, and the first stays the first', () => {
+    const examples: Example[] = [[[3, 1, 2], [1, 2, 3]], [[5, 4], [4, 5]], [[7, 9, 1], [1, 7, 9]], [[2, 8, 1], [1, 2, 8]]];
+    const once = [...search(null, examples, 60)];
+    const on = [...search(null, examples, 60, true)];
+    expect(on).toHaveLength(60);
+    const all = on.flatMap((o) => o.hits!.map(([w]) => [...o.prog, w]));
+    expect(all[0]).toEqual(foundBy(once));
+    expect(all.length).toBeGreaterThan(3);
+    for (const p of all) expect(judge(p, examples).fits).toBe(true);
+  });
+  it('asks where the programs disagree and never where they agree', () => {
+    const q = question([fit('rev', 1), fit('sort', 2), fit('sort sort', 9)], [[2, 2], [1, 2, 3], [2, 1]])!;
+    expect(q.input).toEqual([1, 2, 3]); // the first of the two that split them
+    expect(q.opinions.map((o) => o.value)).toEqual([[3, 2, 1], [1, 2, 3]]);
+    expect(q.opinions[1]!.fits.map((f) => f.cost)).toEqual([2, 9]);
+    expect(question([fit('sort', 1), fit('sort sort', 2)], pool(1))).toBeNull();
+    expect(question([fit('sort', 1)], pool(1))).toBeNull();
+  });
+  it('draws the same valid questions for the same seed', () => {
+    expect(pool(7)).toEqual(pool(7));
+    expect(pool(7)).not.toEqual(pool(8));
+    for (const x of pool(7)) expect(x.length >= 2 && x.length <= 6 && x.every((v) => v >= -9 && v <= 9)).toBe(true);
   });
 });

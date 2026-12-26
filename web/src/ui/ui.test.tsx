@@ -33,7 +33,7 @@ class FakeWorker {
     queueMicrotask(() => {
       if (q.model && broken) return send({ type: 'error', message: 'HTTP 404' });
       send({ type: 'ready' });
-      const opened = q.model ? scripted(script[q.model.url.match(/age\d+/)![0]]!, q) : [...search(null, q.examples, 300)];
+      const opened = q.keep ? [...search(null, q.examples, 300, true)] : q.model ? scripted(script[q.model.url.match(/age\d+/)![0]]!, q) : [...search(null, q.examples, 300)];
       send({ type: 'opened', opened });
       send({ type: 'done' });
     });
@@ -218,6 +218,64 @@ describe('tasks', () => {
     await pass(400);
     expect(text('taskname')).toBe('Summe der Liste');
     expect(text('end-blind')).toContain('sum');
+  });
+});
+
+describe('asking back', () => {
+  const scores = (...chosen: number[]) => ({ chosen, random: chosen.map((v, i) => (i ? v - 0.05 : v)) });
+  beforeEach(() => {
+    run.ask = { opened: 500, arms: { braid: [scores(0.6, 0.7), scores(0.61, 0.69)] }, blind: scores(0.5, 0.5), helps: [0] };
+    run.arms.braid = run.arms.braid!.map((r) => ({ ...r, eight: { '500': { solved: 0.72 } } }));
+  });
+  const card = () => within(screen.getByTestId('askcard'));
+  const asks = () => card().queryByRole('heading')?.querySelector('code')?.textContent?.match(/-?\d+/g)?.map(Number) ?? null;
+
+  it('narrows the candidates down with every answer and checks the rest on hidden examples', async () => {
+    await open();
+    expect(text('asktask')).toBe('Summe der Liste');
+    let asked = 0;
+    for (let q = asks(); q; q = asks()) {
+      const sum = String(q.reduce((a, b) => a + b, 0));
+      const all = card().getAllByRole('listitem');
+      expect(all.length).toBeGreaterThan(0);
+      fireEvent.click(within(all.find((l) => l.querySelector('b')!.textContent === sum)!).getByRole('button'));
+      expect(++asked).toBeLessThan(6);
+    }
+    expect(asked).toBeGreaterThan(0);
+    expect(screen.getAllByText('deine Antwort')).toHaveLength(asked);
+    expect(text('askcard')).toContain('Stimmt auch bei 16 Beispielen');
+    click('Antworten löschen');
+    expect(asks()).not.toBeNull();
+    expect(screen.queryByText('deine Antwort')).toBeNull();
+  });
+
+  it('takes a typed answer that no candidate gives, and records it', async () => {
+    await open();
+    click('Etwas anderes');
+    const field = () => screen.getByLabelText(/^Dann sag es ihm/);
+    fireEvent.change(field(), { target: { value: 'x' } });
+    click('Antworten');
+    expect(text('askcard')).toContain('nur ganze Zahlen');
+    fireEvent.change(field(), { target: { value: '99' } });
+    click('Antworten');
+    expect(text('askcard')).toContain('Keiner der Kandidaten kommt auf diese Antwort');
+    expect(screen.getAllByText('deine Antwort')).toHaveLength(1);
+    click('Antworten löschen');
+    expect(document.activeElement).toBe(screen.getByTestId('askcard'));
+    expect(asks()).not.toBeNull();
+  });
+
+  it('follows a task picked above and starts over with it', async () => {
+    await open();
+    fireEvent.click(screen.getByLabelText(/^absteigend sortieren/));
+    await pass(400);
+    expect(text('asktask')).toBe('absteigend sortieren');
+  });
+
+  it('reports the registered goals from the data', async () => {
+    await open();
+    expect(text('askreading')).toContain('von 60–61 auf 69–70 von 100');
+    expect(text('askreading')).toMatch(/ausgeloste Frage \(erreicht\).*Frage \(erreicht\).*mehr als 72 \(verfehlt\)/);
   });
 });
 

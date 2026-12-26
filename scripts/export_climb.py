@@ -50,6 +50,20 @@ def shortcuts(steps, n=24):
     return [dict(spent=t, before=a, after=b) for t, a, b in (all_[i] for i in pick)]
 
 
+def asking(hero: Path, arms: list[Path], opened: int = 500):
+    """Scores with questions, and the tasks where one question turns wrong into right."""
+    get = lambda d: json.loads((d / f"ask-bench-{opened}.json").read_text())  # noqa: E731
+    short = lambda r: {k: r[k] for k in ("chosen", "random")}  # noqa: E731
+    out = {}
+    for d in arms:
+        arm = json.loads((d / "config.json").read_text())["arm"]
+        out.setdefault(arm, []).append(short(get(d)))
+    rows = [r["chosen"]["right"] for r in get(hero)["rows"]]
+    # The page runs rounded weights. They flip a near tie on task 57, which is then right at once.
+    helps = [i for i, r in enumerate(rows) if not r[0] and r[1] and i != 57]
+    return dict(opened=opened, arms=out, blind=short(get(ROOT / "data")), helps=helps)
+
+
 def fixtures():
     """Reference values for the TypeScript engine: interpreter, features, network, search."""
     rng = np.random.default_rng(5)
@@ -109,7 +123,8 @@ if __name__ == "__main__":
                          known=e["known"], solved=e["bench"]["solved"], tasks=tasks))  # fmt: skip
     cfg = json.loads((a.hero / "config.json").read_text())
     arms = {}
-    for d in {p.resolve(): p for p in [a.hero, *a.arms]}.values():
+    dirs = list({p.resolve(): p for p in [a.hero, *a.arms]}.values())
+    for d in dirs:
         c = json.loads((d / "config.json").read_text())
         final, eight = d / "final.json", d / "eight.json"
         arms.setdefault(c["arm"], []).append(
@@ -131,7 +146,7 @@ if __name__ == "__main__":
             for r in json.loads((ROOT / "src/braid/bench.json").read_text())
         ],
         blind={k.split("@")[1]: v for k, v in blind.items() if k.startswith("bench@")},
-        blind_eight=more,
+        blind_eight=more, ask=asking(a.hero, dirs),
     )  # fmt: skip
     (DATA / "run.json").write_text(json.dumps(res, separators=(",", ":")))
     FIX.write_text(json.dumps(fixtures(), separators=(",", ":")))

@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { openingTask, worked } from './data/derive';
 import type { Run } from './data/types';
-import { PageContext, STRINGS, useReducedMotion, type Ctx } from './ui/context';
+import { PageContext, STRINGS, usePage, useReducedMotion, type Ctx } from './ui/context';
+import { Ask } from './ui/Ask';
 import { Hero, type Finished } from './ui/Hero';
 import { Loop } from './ui/Loop';
 import { CODE_URL, Notes } from './ui/Notes';
@@ -66,9 +67,11 @@ export function App() {
 }
 
 // The hero redraws on every tick of the race; the sections below must not follow.
-const Below = memo(function Below({ finished, choice, onTask }: { finished: Finished | null; choice: Choice; onTask: (i: number) => void }) {
+const Below = memo(function Below({ finished, choice, picked, onTask }: { finished: Finished | null; choice: Choice; picked: Choice | null; onTask: (i: number) => void }) {
+  const { run } = usePage();
   return (
     <>
+      {run.ask && <Ask choice={picked} />}
       <Loop finished={finished} choice={choice} />
       <Results onTask={onTask} />
       <Before />
@@ -81,17 +84,22 @@ function Page({ run, lang }: { run: Run; lang: Lang }) {
   // Without motion nothing grows by itself, so the page opens on the finished model.
   const [age, setAge] = useState(reduced ? run.ages.length - 1 : 0);
   const [choice, setChoice] = useState<Choice>(() => ({ kind: 'bench', index: openingTask(run) }));
+  const [picked, setPicked] = useState<Choice | null>(null); // the opening task was nobody's choice
+  const choose = useCallback((c: Choice) => {
+    setChoice(c);
+    setPicked(c);
+  }, []);
   const [finished, setFinished] = useState<Finished | null>(null);
   const ctx = useMemo<Ctx>(() => ({ run, lang, t: STRINGS[lang], age, setAge }), [run, lang, age]);
   const tryTask = useCallback((index: number) => {
-    setChoice({ kind: 'bench', index });
+    choose({ kind: 'bench', index });
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-  }, [reduced]);
+  }, [reduced, choose]);
   return (
     <PageContext.Provider value={ctx}>
       <main>
-        <Hero choice={choice} onChoose={setChoice} onFinished={setFinished} />
-        <Below finished={finished} choice={choice} onTask={tryTask} />
+        <Hero choice={choice} onChoose={choose} onFinished={setFinished} />
+        <Below finished={finished} choice={choice} picked={picked} onTask={tryTask} />
       </main>
       <Notes />
     </PageContext.Provider>

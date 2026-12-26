@@ -1,4 +1,4 @@
-import type { Finding, Goals, Level, RaceResult, Range, Shown, Verdict } from '../data/derive';
+import type { AskGoals, Finding, Goals, Level, RaceResult, Range, Shown, Verdict } from '../data/derive';
 import type { Problem } from '../data/examples';
 import type { Word } from '../engine/lang';
 import { WORDS_DE, WORDS_EN } from './wordHelp';
@@ -121,6 +121,41 @@ const de = {
     rates: (word: string, p: string, help: string) => `„${word}“ bekommt ${p}. Es ${help}.`,
     done: 'Fertig. Bei allen vier Beispielen liegt genau das gewünschte Ergebnis da.',
     wait: 'Sobald die Suche läuft, siehst du hier jeden Blick des Modells.',
+  },
+  asking: {
+    title: 'Es fragt zurück',
+    intro: 'Auf vier Beispiele passen oft mehrere Programme. Statt zu raten, sucht es die Liste, bei der sich seine Kandidaten am stärksten uneinig sind, und fragt dich.',
+    rule: 'Die Regel kennst nur du:',
+    chosen: 'Eine Aufgabe, bei der die Rückfrage hilft. Bei vielen anderen ändert sie nichts.',
+    yours: 'deine Antwort',
+    other: 'Nächstes Beispiel', reset: 'Antworten löschen',
+    collecting: 'Sammelt alle Programme, die passen …',
+    count: (k: number, ways: number, shown: number): string =>
+      `${n(k)} Programme passen auf alles bisher. ${ways < 2 ? 'Bei dieser Liste liefern manche gar kein Ergebnis. Stimmt die Antwort der anderen?' : `Hier sagen sie ${n(ways)} verschiedene Dinge.`}${ways > shown ? ` Das sind die ${n(shown)}, an die es am meisten glaubt.` : ''}`,
+    info: (opened: number) => `Das fertig trainierte Modell sucht hier weiter, wenn schon ein Programm passt, bis es ${n(opened)} Stellen abgesucht hat. Dann rechnen alle Kandidaten 64 zufällige Listen durch. Gefragt wird nach der Liste, deren Antwort am meisten verrät.`,
+    question: 'Was soll herauskommen bei',
+    says: (k: number) => (k === 1 ? 'sagt' : `sagen ${n(k)} Programme, zum Beispiel`),
+    none: 'Etwas anderes', type: 'Dann sag es ihm: eine Zahl oder eine Liste', send: 'Antworten',
+    agree: (k: number) => (k === 1 ? 'Ein Programm ist übrig. Keine Fragen mehr.' : `${n(k)} Programme sind übrig, und sie sind sich einig. Keine Fragen mehr.`),
+    right: (k: number) => `Stimmt auch bei ${k} Beispielen, die es nicht gesehen hat.`,
+    wrong: (asked: number): string => (asked ? 'Passt zu allem, was es weiß, aber nicht zu den Beispielen, die es nicht gesehen hat. Vielleicht war eine Antwort anders gemeint, oder das richtige Programm war nicht dabei.' : 'Passt auf die vier Beispiele, auf weitere nicht. Das richtige Programm war vermutlich nicht unter den Kandidaten.'),
+    before: 'Ohne Rückfrage hätte es geantwortet:',
+    beforeWrong: '. Das wäre falsch gewesen.',
+    lost: 'Keiner der Kandidaten kommt auf diese Antwort. Wenn sie stimmt, war das richtige Programm nicht dabei.',
+    nothing: (k: number) => `Nach ${n(k)} Stellen passt kein einziges Programm. Dann gibt es auch nichts zu fragen.`,
+    chart: 'Was bringt eine Frage?',
+    chartInfo: (opened: number) => `Gemessen an den 100 Prüfaufgaben mit ${n(opened)} Stellen pro Aufgabe. Die Antworten kamen vom richtigen Programm, nicht von einem Menschen.`,
+    axis: 'Höchstens so viele Fragen',
+    chosenLine: 'Modell, Frage selbst gewählt', randomLine: 'Modell, Frage ausgelost', blindLine: 'Durchprobieren, Frage gewählt',
+    result: (none: Range, one: Range, random: Range, blind: number) =>
+      `Eine selbst gewählte Frage bringt das Modell von ${span(none)} auf ${span(one)} von 100. Mit einer ausgelosten sind es ${span(random)}, stures Durchprobieren kommt mit einer gewählten auf ${pct(blind)}.`,
+    later: (k: number, chosen: Range, random: Range) => `Nach ${n(k)} Fragen schrumpft der Vorsprung gegen das Auslosen: ${span(chosen)} gegen ${span(random)}.`,
+    control: (r: Range) => `Das Vergleichsmodell, das nur Zufallsprogramme geübt hat, kommt mit einer gewählten Frage auf ${span(r)}.`,
+    goals: (g: AskGoals): string => {
+      const w = (ok: boolean) => (ok ? 'erreicht' : 'verfehlt');
+      return `Drei Ziele standen vorher fest: besser als eine ausgeloste Frage (${w(g.random)}), besser als Durchprobieren mit Frage (${w(g.blind)}), und eine Frage bringt mehr als vier zusätzliche Beispiele, also mehr als ${pct(g.bar)} (${w(g.examples)}). Ein Ziel gilt nur, wenn beide Läufe es schaffen.`;
+    },
+    fair: 'Jede Antwort ist zusätzliches Wissen. Mit den Zahlen ohne Rückfrage weiter unten ist das deshalb nicht direkt vergleichbar.',
   },
   loop: {
     title: 'So übt es',
@@ -342,6 +377,41 @@ const en: Strings = {
     rates: (word, p, help) => `“${word}” gets ${p}. It ${help}.`,
     done: 'Done. All four examples end in exactly the wanted result.',
     wait: 'Once the search runs, you can see every look of the model here.',
+  },
+  asking: {
+    title: 'It asks back',
+    intro: 'Four examples often fit several programs. Instead of guessing, it looks for the list its candidates disagree on most, and asks you.',
+    rule: 'Only you know the rule:',
+    chosen: 'A task where asking helps. For many others it changes nothing.',
+    yours: 'your answer',
+    other: 'Next example', reset: 'Clear answers',
+    collecting: 'Collecting every program that fits …',
+    count: (k, ways, shown) =>
+      `${e(k)} programs fit everything so far. ${ways < 2 ? 'On this list some give no result at all. Is the answer of the others right?' : `Here they say ${e(ways)} different things.`}${ways > shown ? ` These are the ${e(shown)} it believes in most.` : ''}`,
+    info: (opened) => `The fully trained model keeps searching after a program fits, until it has searched ${e(opened)} places. All candidates then work through 64 random lists. It asks for the list whose answer reveals the most.`,
+    question: 'What should come out for',
+    says: (k) => (k === 1 ? 'says' : `say ${e(k)} programs, for example`),
+    none: 'Something else', type: 'Then tell it: a number or a list', send: 'Answer',
+    agree: (k) => (k === 1 ? 'One program is left. No more questions.' : `${e(k)} programs are left, and they agree. No more questions.`),
+    right: (k) => `Also holds on ${k} examples it has not seen.`,
+    wrong: (asked) => (asked ? 'Fits everything it knows, but not the examples it has not seen. Perhaps an answer was meant differently, or the right program was not among the candidates.' : 'Fits the four examples but not further ones. The right program was probably not among the candidates.'),
+    before: 'Without asking, it would have answered:',
+    beforeWrong: '. That would have been wrong.',
+    lost: 'None of the candidates gives this answer. If it is correct, the right program was not among them.',
+    nothing: (k) => `After ${e(k)} places not a single program fits, so there is nothing to ask.`,
+    chart: 'What is a question worth?',
+    chartInfo: (opened) => `Measured on the 100 test tasks with ${e(opened)} places per task. The answers came from the right program, not from a person.`,
+    axis: 'At most this many questions',
+    chosenLine: 'Model, question chosen', randomLine: 'Model, question drawn at random', blindLine: 'Trial and error, question chosen',
+    result: (none, one, random, blind) =>
+      `One question it chose itself takes the model from ${span(none)} to ${span(one)} of 100. With a random one it is ${span(random)}, and trial and error gets ${pct(blind)} with a chosen one.`,
+    later: (k, chosen, random) => `After ${e(k)} questions the lead over random ones shrinks: ${span(chosen)} against ${span(random)}.`,
+    control: (r) => `The comparison model, which practised random programs only, gets ${span(r)} with one chosen question.`,
+    goals: (g) => {
+      const w = (ok: boolean) => (ok ? 'reached' : 'missed');
+      return `Three goals were set beforehand: better than a random question (${w(g.random)}), better than trial and error with a question (${w(g.blind)}), and one question worth more than four extra examples, that is more than ${pct(g.bar)} (${w(g.examples)}). A goal only counts when both runs reach it.`;
+    },
+    fair: 'Every answer is extra knowledge, so this is not directly comparable with the scores without questions further down.',
   },
   loop: {
     title: 'How it practises',

@@ -9,7 +9,7 @@ const DE: Record<string, string> = {
   'square every number': 'jede Zahl quadrieren', 'drop the first number': 'erste Zahl weglassen',
   'first two numbers': 'die ersten zwei', 'second number': 'zweite Zahl', 'sort descending': 'absteigend sortieren',
   'range: max minus min': 'größte minus kleinste', 'second largest': 'zweitgrößte Zahl', 'second smallest': 'zweitkleinste Zahl',
-  'number of distinct values': 'wie viele verschiedene', 'drop the last number': 'letzte Zahl weglassen',
+  'number of distinct values': 'wie viele verschiedene Zahlen', 'drop the last number': 'letzte Zahl weglassen',
   'last two numbers': 'die letzten zwei', 'three largest, descending': 'die drei größten, absteigend',
   'two smallest': 'die zwei kleinsten', 'absolute values': 'Beträge', 'replace negatives by zero': 'Negative durch 0 ersetzen',
   'which numbers are positive (0/1)': 'welche sind positiv (0/1)', 'which numbers are even (0/1)': 'welche sind gerade (0/1)',
