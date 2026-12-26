@@ -31,4 +31,4 @@ Latest file in `docs/sessions/` has the details.
   programs blind (first version: 6 and 7 of 100, stuck at three words).
 
 ## Open inputs (Needs Nico)
-- Git remote, visibility, GitHub Pages, portfolio entry.
+- Portfolio entry.

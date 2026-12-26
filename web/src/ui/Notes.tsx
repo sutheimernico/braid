@@ -1,8 +1,8 @@
 import { OWN } from '../data/derive';
 import { ageText, usePage } from './context';
 
-/** Null until the code is published; the page then shows no link. */
-export const CODE_URL: string | null = null;
+/** Null hides the link. */
+export const CODE_URL: string | null = 'https://github.com/sutheimernico/braid';
 const PAPERS = [
   ['Self-Play Pretraining with Zero Data', '2609.30063'],
   ['Thinking Fast and Slow with Deep Learning and Tree Search', '1705.08439'],

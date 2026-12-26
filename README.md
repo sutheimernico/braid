@@ -1,5 +1,7 @@
 # Braid
 
+**Live demo: https://sutheimernico.github.io/braid/** (runs the trained model in your browser)
+
 A small transformer that starts from random weights and learns to program from an interpreter alone. No
 training data, no pretrained model, no human examples. Two CPU hours on one laptop core.
 

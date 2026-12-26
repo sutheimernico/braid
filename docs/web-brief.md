@@ -10,7 +10,7 @@ browser. Audience: people reviewing a job application, on a laptop or a phone.
 
 ## Stack
 Vite 8, React 19, TypeScript 6 strict, vitest, eslint: copy versions and config from
-`~/private/tollgate/web/package.json`. No UI or chart library, no backend. `base: "./"` (GitHub
+an earlier project of mine. No UI or chart library, no backend. `base: "./"` (GitHub
 Pages later). Dev and preview port **5211**, host 127.0.0.1. Fonts self-hosted (npm `@fontsource*`).
 Scripts: dev, build, preview, typecheck, test, lint, gate (typecheck + test + lint).
 

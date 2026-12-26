@@ -320,9 +320,9 @@ describe('results', () => {
     }
   });
 
-  it('shows no code link while nothing is published', async () => {
+  it('links to the published code', async () => {
     await open();
-    expect(screen.queryByRole('link', { name: 'Code' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Code' }).getAttribute('href')).toBe('https://github.com/sutheimernico/braid');
   });
 
   it('switches the work chart between four and eight examples and discloses the second', async () => {

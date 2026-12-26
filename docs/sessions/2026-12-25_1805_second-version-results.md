@@ -22,8 +22,6 @@ measurable gain. Table and deviations: `docs/experiments.md`.
 
 ## Open
 - Needs Nico: git remote, visibility, GitHub Pages, portfolio entry. The page shows no code link until then.
-- Before publishing: commit or build `web/public/data/`, set the code link on the page, run the publish checklist in
-  `~/private/CLAUDE.md`.
 - Not tested: real phone, Safari, Firefox, screen reader.
 - Ideas, not started: let the network see eight examples; more seeds to detect a small effect of learning from search.
 
@@ -39,8 +37,3 @@ measurable gain. Table and deviations: `docs/experiments.md`.
 
 Independent design review: 4.1 of 5, eleven findings, all fixed afterwards. No second independent review after the fixes.
 Screenshots were in a temporary folder and are not kept.
-
-## Laptop
-Heavy jobs only one project at a time, at most 2 cores, with a temperature guard (freeze at 82 °C). Turbo is off and the CPU
-capped at 80 % (originals: PERFBOOSTMODE 2, PROCTHROTTLEMAX 100). The session "Offene Projekte und To-dos" lowers the cap to 30 % when all
-sessions are done.
